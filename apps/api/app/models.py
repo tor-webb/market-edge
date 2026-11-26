@@ -1,0 +1,145 @@
+import uuid
+from datetime import datetime, timezone
+from decimal import Decimal
+
+from sqlalchemy import DateTime, ForeignKey, Numeric, String, UniqueConstraint
+from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
+
+Money = Numeric(30, 10)
+
+
+def now() -> datetime:
+    return datetime.now(timezone.utc)
+
+
+class Base(DeclarativeBase):
+    type_annotation_map = {datetime: DateTime(timezone=True), Decimal: Money}
+
+
+def pk() -> Mapped[uuid.UUID]:
+    return mapped_column(primary_key=True, default=uuid.uuid4)
+
+
+def fk(target: str, **kw):
+    return mapped_column(ForeignKey(target), index=True, **kw)
+
+
+class User(Base):
+    __tablename__ = "users"
+    id: Mapped[uuid.UUID] = pk()
+    email: Mapped[str] = mapped_column(String(254), unique=True)
+    password_hash: Mapped[str] = mapped_column(String(255))
+    created_at: Mapped[datetime] = mapped_column(default=now)
+
+
+class UserSession(Base):
+    __tablename__ = "user_sessions"
+    token_hash: Mapped[str] = mapped_column(String(64), primary_key=True)
+    user_id: Mapped[uuid.UUID] = fk("users.id")
+    expires_at: Mapped[datetime]
+
+
+class AuditLog(Base):
+    __tablename__ = "audit_logs"
+    id: Mapped[uuid.UUID] = pk()
+    user_id: Mapped[uuid.UUID | None] = fk("users.id")
+    action: Mapped[str] = mapped_column(String(60))
+    detail: Mapped[str] = mapped_column(String(500), default="")
+    created_at: Mapped[datetime] = mapped_column(default=now)
+
+
+class Exchange(Base):
+    __tablename__ = "exchanges"
+    code: Mapped[str] = mapped_column(String(12), primary_key=True)
+    name: Mapped[str] = mapped_column(String(120))
+    country: Mapped[str] = mapped_column(String(80))
+    region: Mapped[str] = mapped_column(String(40))
+    currency: Mapped[str] = mapped_column(String(3))
+    timezone: Mapped[str] = mapped_column(String(50))
+    data_status: Mapped[str] = mapped_column(String(30), default="not_configured")
+    execution_status: Mapped[str] = mapped_column(String(30), default="unavailable")
+
+
+class Instrument(Base):
+    __tablename__ = "instruments"
+    id: Mapped[uuid.UUID] = pk()
+    asset_class: Mapped[str] = mapped_column(String(12), index=True)
+    symbol: Mapped[str] = mapped_column(String(30), index=True)
+    name: Mapped[str] = mapped_column(String(120))
+    exchange_code: Mapped[str | None] = fk("exchanges.code")
+    currency: Mapped[str] = mapped_column(String(3))
+    # cash value = quantity * price * price_multiplier (bonds are quoted per 100 face)
+    price_multiplier: Mapped[Decimal] = mapped_column(default=Decimal("1"))
+    owner_id: Mapped[uuid.UUID | None] = fk("users.id")  # null = shared registry
+
+
+class WatchlistItem(Base):
+    __tablename__ = "watchlist_items"
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id"), primary_key=True)
+    instrument_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("instruments.id"), primary_key=True)
+
+
+class PaperAccount(Base):
+    __tablename__ = "paper_accounts"
+    id: Mapped[uuid.UUID] = pk()
+    user_id: Mapped[uuid.UUID] = fk("users.id")
+    name: Mapped[str] = mapped_column(String(60))
+    commission_rate: Mapped[Decimal] = mapped_column(default=Decimal("0"))  # fraction
+    slippage_rate: Mapped[Decimal] = mapped_column(default=Decimal("0"))  # fraction
+    created_at: Mapped[datetime] = mapped_column(default=now)
+
+
+class LedgerTransaction(Base):
+    __tablename__ = "ledger_transactions"
+    id: Mapped[uuid.UUID] = pk()
+    account_id: Mapped[uuid.UUID] = fk("paper_accounts.id")
+    kind: Mapped[str] = mapped_column(String(20))
+    memo: Mapped[str] = mapped_column(String(200))
+    created_at: Mapped[datetime] = mapped_column(default=now)
+
+
+class LedgerEntry(Base):
+    __tablename__ = "ledger_entries"
+    id: Mapped[uuid.UUID] = pk()
+    transaction_id: Mapped[uuid.UUID] = fk("ledger_transactions.id")
+    ledger_account: Mapped[str] = mapped_column(String(20))
+    currency: Mapped[str] = mapped_column(String(3))
+    amount: Mapped[Decimal]  # signed; each transaction sums to zero per currency
+
+
+class Position(Base):
+    __tablename__ = "positions"
+    account_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("paper_accounts.id"), primary_key=True)
+    instrument_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("instruments.id"), primary_key=True)
+    quantity: Mapped[Decimal]
+    cost: Mapped[Decimal]
+
+
+class Price(Base):
+    """A price typed in by the user. Private to that user; never market data."""
+    __tablename__ = "manual_prices"
+    id: Mapped[uuid.UUID] = pk()
+    user_id: Mapped[uuid.UUID] = fk("users.id")
+    instrument_id: Mapped[uuid.UUID] = fk("instruments.id")
+    price: Mapped[Decimal]
+    created_at: Mapped[datetime] = mapped_column(default=now)
+
+
+class Order(Base):
+    __tablename__ = "orders"
+    __table_args__ = (UniqueConstraint("account_id", "idempotency_key"),)
+    id: Mapped[uuid.UUID] = pk()
+    account_id: Mapped[uuid.UUID] = fk("paper_accounts.id")
+    instrument_id: Mapped[uuid.UUID] = fk("instruments.id")
+    idempotency_key: Mapped[str] = mapped_column(String(64))
+    side: Mapped[str] = mapped_column(String(4))
+    order_type: Mapped[str] = mapped_column(String(6))
+    quantity: Mapped[Decimal]
+    trigger_price: Mapped[Decimal | None]  # limit or stop price
+    status: Mapped[str] = mapped_column(String(10), index=True)  # open|filled|rejected|cancelled
+    reason: Mapped[str] = mapped_column(String(200), default="")
+    fill_price: Mapped[Decimal | None]
+    fee: Mapped[Decimal | None]
+    note: Mapped[str] = mapped_column(String(500), default="")  # trading journal
+    created_at: Mapped[datetime] = mapped_column(default=now)
+    filled_at: Mapped[datetime | None]
