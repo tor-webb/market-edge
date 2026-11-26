@@ -67,7 +67,7 @@ A first look only; not legal advice.
 
 Not yet checked: other providers, other exchanges, brokers, payment partners and other countries.
 
-## 6. Decisions needed
+## 6. Questions (name and first release since answered: see PROGRESS.md)
 
 1. Name: Market Edge or PANAFRICA?
 2. First release: information and paper trading only (recommended), or aiming at licensed live trading?

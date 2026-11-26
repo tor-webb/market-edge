@@ -1,0 +1,77 @@
+"""Browser journey. Needs the API and web app running; set BASE_URL and SHOTS if wanted."""
+import os
+import uuid
+
+from playwright.sync_api import expect, sync_playwright
+
+BASE = os.environ.get("BASE_URL", "http://localhost:3000")
+SHOTS = os.environ.get("SHOTS")
+
+
+def test_journey():
+    with sync_playwright() as p:
+        browser = p.chromium.launch()
+        page = browser.new_page(viewport={"width": 1280, "height": 900})
+        problems = []
+        page.on("pageerror", lambda e: problems.append(str(e)))
+        email = f"{uuid.uuid4().hex}@example.com"
+
+        def shot(name):
+            if SHOTS:
+                page.screenshot(path=f"{SHOTS}/{name}.png", full_page=True)
+
+        def button(name):
+            return page.get_by_role("button", name=name, exact=True)
+
+        page.goto(f"{BASE}/dashboard")
+        page.wait_for_url("**/login")
+        button("New here? Create an account").click()
+        page.get_by_label("Email").fill(email)
+        page.get_by_label("Password").fill("correct horse battery")
+        button("Create account").click()
+        page.wait_for_url("**/dashboard")
+
+        page.goto(f"{BASE}/instruments")
+        page.get_by_label("Symbol or name").fill("SCOM")
+        expect(page.locator("tbody tr")).to_have_count(1)
+        button("Watch").click()
+        expect(button("Unwatch")).to_be_visible()
+        page.get_by_role("link", name="Trade", exact=True).click()
+
+        page.get_by_label("New account name").fill("Practice")
+        button("Create").click()
+        expect(page.get_by_role("status")).to_contain_text("created")
+        expect(page.get_by_label("Currency")).to_have_value("KES")
+        page.get_by_label("Virtual amount").fill("10000")
+        button("Add funds").click()
+        expect(page.get_by_role("status")).to_contain_text("funds added")
+        page.get_by_label("Enter a price").fill("20")
+        button("Record price").click()
+        expect(page.get_by_role("status")).to_contain_text("Price recorded")
+        page.get_by_label("Quantity").fill("100")
+        button("Place simulated order").click()
+        expect(page.get_by_role("status")).to_contain_text("filled at 20")
+
+        page.get_by_label("Type").select_option("limit")
+        page.get_by_label("Quantity").fill("10")
+        page.get_by_label("Limit price").fill("18")
+        button("Place simulated order").click()
+        expect(page.get_by_role("status")).to_contain_text("waiting")
+        button("Cancel").click()
+        expect(page.get_by_role("status")).to_contain_text("cancelled")
+        shot("paper")
+
+        page.goto(f"{BASE}/markets")
+        expect(page.get_by_role("link", name="Nairobi Securities Exchange")).to_be_visible()
+        shot("markets")
+        page.get_by_role("link", name="Nairobi Securities Exchange").click()
+        expect(page.get_by_text("Safaricom")).to_be_visible()
+
+        page.set_viewport_size({"width": 390, "height": 844})
+        for path in ["/", "/dashboard", "/markets", "/instruments", "/paper", "/academy"]:
+            page.goto(BASE + path)
+            page.wait_for_load_state("networkidle")
+            assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth"), path
+        shot("mobile")
+        assert not problems, problems
+        browser.close()

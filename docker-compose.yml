@@ -1,0 +1,27 @@
+# Local development only.
+services:
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: me
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-me}
+      POSTGRES_DB: marketedge
+    volumes: [dbdata:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U me -d marketedge"]
+      interval: 3s
+      retries: 20
+  api:
+    build: ./apps/api
+    environment:
+      DATABASE_URL: postgresql+psycopg://me:${POSTGRES_PASSWORD:-me}@db:5432/marketedge
+      COOKIE_SECURE: "false" # plain http on localhost; must be true anywhere else
+      TRADING_SUSPENDED: ${TRADING_SUSPENDED:-false}
+    depends_on:
+      db: { condition: service_healthy }
+  web:
+    build: ./apps/web
+    ports: ["127.0.0.1:3000:3000"]
+    depends_on: [api]
+volumes:
+  dbdata:

@@ -1,0 +1,30 @@
+# Market Edge
+
+African and global markets platform. **Current stage: paper trading only.** No live market data, broker or payments are connected.
+
+## Run it
+
+With Docker:
+
+    docker compose up --build
+
+Then open http://localhost:3000.
+
+Without Docker (Python 3.13, Node 22, PostgreSQL 16 with database `marketedge` owned by user `me`, password `me`):
+
+    cd apps/api && pip install -r requirements.txt && alembic upgrade head && python -m app.seed
+    COOKIE_SECURE=false uvicorn app.main:app --port 8000
+    # second terminal
+    cd apps/web && npm ci && npm run dev
+
+API documentation: http://localhost:8000/api/v1/docs. Write requests need the header `X-Requested-With: market-edge`.
+
+## Test
+
+    cd apps/api && python -m pytest      # needs database marketedge_test, or set TEST_DATABASE_URL
+    python -m pytest e2e                 # needs both apps running and Playwright
+
+## Documents
+
+- [Progress and known limitations](docs/PROGRESS.md)
+- [Implementation plan](docs/IMPLEMENTATION_PLAN.md)
