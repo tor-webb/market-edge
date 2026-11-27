@@ -20,6 +20,9 @@ _attempts: dict[str, list[float]] = defaultdict(list)  # per process; use Redis 
 
 
 def throttle(key: str, limit: int = 8, window: int = 300):
+    if len(_attempts) > 10_000:  # drop keys idle for longer than the longest window
+        for stale in [k for k, times in _attempts.items() if times[-1] < time.monotonic() - 900]:
+            del _attempts[stale]
     recent = [t for t in _attempts[key] if t > time.monotonic() - window]
     if len(recent) >= limit:
         raise HTTPException(429, "Too many attempts. Try again in a few minutes.")
@@ -37,10 +40,11 @@ def token_hash(token: str) -> str:
     return hashlib.sha256(token.encode()).hexdigest()
 
 
-def start_session(db: Session, response: Response, user: User):
+def start_session(db: Session, response: Response, user: User, user_agent: str = ""):
     token = secrets.token_urlsafe(32)
     db.add(UserSession(token_hash=token_hash(token), user_id=user.id,
-                       expires_at=now() + timedelta(hours=settings.session_hours)))
+                       expires_at=now() + timedelta(hours=settings.session_hours),
+                       user_agent=user_agent[:200]))
     response.set_cookie(COOKIE, token, httponly=True, secure=settings.cookie_secure,
                         samesite="lax", max_age=settings.session_hours * 3600)
 

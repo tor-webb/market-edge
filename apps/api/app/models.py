@@ -2,7 +2,7 @@ import uuid
 from datetime import datetime, timezone
 from decimal import Decimal
 
-from sqlalchemy import DateTime, ForeignKey, Numeric, String, UniqueConstraint
+from sqlalchemy import DateTime, ForeignKey, Numeric, String, UniqueConstraint, func
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 Money = Numeric(30, 10)
@@ -30,6 +30,12 @@ class User(Base):
     email: Mapped[str] = mapped_column(String(254), unique=True)
     password_hash: Mapped[str] = mapped_column(String(255))
     created_at: Mapped[datetime] = mapped_column(default=now)
+    email_verified_at: Mapped[datetime | None]
+    totp_secret: Mapped[str | None] = mapped_column(String(255))  # encrypted
+    totp_enabled: Mapped[bool] = mapped_column(default=False, server_default="false")
+    totp_last_step: Mapped[int] = mapped_column(default=0, server_default="0")
+    code_failures: Mapped[int] = mapped_column(default=0, server_default="0")
+    code_locked_until: Mapped[datetime | None]
 
 
 class UserSession(Base):
@@ -37,6 +43,23 @@ class UserSession(Base):
     token_hash: Mapped[str] = mapped_column(String(64), primary_key=True)
     user_id: Mapped[uuid.UUID] = fk("users.id")
     expires_at: Mapped[datetime]
+    id: Mapped[uuid.UUID] = mapped_column(default=uuid.uuid4, unique=True)  # safe to show
+    created_at: Mapped[datetime] = mapped_column(default=now, server_default=func.now())
+    user_agent: Mapped[str] = mapped_column(String(200), default="", server_default="")
+
+
+class EmailToken(Base):
+    __tablename__ = "email_tokens"
+    token_hash: Mapped[str] = mapped_column(String(64), primary_key=True)
+    user_id: Mapped[uuid.UUID] = fk("users.id")
+    purpose: Mapped[str] = mapped_column(String(10))  # verify|reset
+    expires_at: Mapped[datetime]
+
+
+class RecoveryCode(Base):
+    __tablename__ = "recovery_codes"
+    code_hash: Mapped[str] = mapped_column(String(64), primary_key=True)
+    user_id: Mapped[uuid.UUID] = fk("users.id")
 
 
 class AuditLog(Base):

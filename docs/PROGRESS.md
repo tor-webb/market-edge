@@ -9,6 +9,9 @@
 ## Working now
 
 - Registration, sign-in, sign-out; Argon2id hashing; server-side sessions
+- Two-step login (authenticator app) with one-time recovery codes; needs `SECRET_KEY`
+- Email confirmation and password reset over SMTP; off until SMTP settings are filled in
+- Password change; list and sign out devices; back-off on wrong two-step codes
 - Exchange directory and instrument registry; private user-added instruments; search; watchlists
 - Paper trading: equity, forex, crypto, ETF, fund, bond, commodity; market, limit, stop; cancel
 - Per-currency virtual cash, double-entry ledger (immutable rows), positions, realised and unrealised result, statement, journal notes
@@ -25,7 +28,7 @@
 
 ## Not built yet
 
-- Email verification, password reset, MFA, passkeys, session and device management, user roles, admin portal
+- Passkeys, login notifications, user roles, admin portal
 - Charts, quotes, market data adapters, screener, company research, news, calendar, IPO centre
 - Portfolio analytics, corporate actions, wallets, payments, currency conversion
 - Backtesting, strategies, alerts, public API keys, WebSockets, mobile apps
@@ -39,12 +42,15 @@
 
 ## Known limitations
 
-- Sign-in throttling is per server process; registration is not throttled.
+- Sign-in throttling is per email address and per server process. Someone can deliberately block another person's sign-in for a few minutes at a time, or use up their reset emails. Registration and attempts across many addresses are not limited. Fix before public launch: per-client limits using an IP set by a trusted proxy.
+- Registration reveals whether an email already has an account.
+- Email sending has been tested with a stand-in only, never with a real mail server.
+- There is no way to recover an account if both the authenticator and all recovery codes are lost.
 - Exchange details are reference entries and have not been checked against each exchange. Codes are internal, not MICs.
 - The seeded instrument list is a small starter set.
-- No independent security review. Not ready to be exposed to the public.
+- Sign-in code had one automated review by a separate AI agent (27 November 2026). The fixes for its findings are covered by tests but were not re-reviewed. No professional security audit. Not ready to be exposed to the public.
 - The Docker setup has not been run.
 
 ## Next
 
-Account security (email verification, password reset, MFA), then the data provider interface and charts.
+The data provider interface and charts.

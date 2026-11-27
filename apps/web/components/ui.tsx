@@ -7,7 +7,7 @@ import { api, BRAND } from "@/lib/api";
 const NAV = [
   ["/dashboard", "Dashboard"], ["/markets", "Global Markets"], ["/instruments", "Instruments"],
   ["/watchlist", "Watchlist"], ["/paper", "Paper Trading"], ["/research", "Research"],
-  ["/news", "News"], ["/academy", "Academy"],
+  ["/news", "News"], ["/academy", "Academy"], ["/account", "Account"],
 ];
 
 export function Shell({ children }: { children: React.ReactNode }) {

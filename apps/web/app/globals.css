@@ -26,7 +26,7 @@ th, td { text-align:left; padding:7px 8px; border-bottom:1px solid var(--line); 
 th { color:var(--muted); font-weight:500; }
 td.actions { text-align:right; }
 input, select, button, .button { font:inherit; border-radius:6px; padding:7px 10px; }
-input, select { background:var(--bg); color:var(--text); border:1px solid var(--line); min-width:0; }
+input, select { max-width:100%; background:var(--bg); color:var(--text); border:1px solid var(--line); min-width:0; }
 button { background:var(--gold); color:var(--on-gold); border:0; font-weight:600; cursor:pointer; }
 button:disabled { opacity:.5; cursor:default; }
 .ghost { background:transparent; color:var(--text); border:1px solid var(--line); font-weight:500; margin-left:4px; display:inline-block; }
@@ -41,3 +41,4 @@ label { display:flex; flex-direction:column; gap:3px; color:var(--muted); font-s
 @keyframes pulse { to { opacity:.4; } }
 .hero { padding:48px 0 24px; } .hero h1 { font-size:clamp(30px,6vw,52px); line-height:1.15; } .hero h1 b { color:var(--gold); }
 :focus-visible { outline:2px solid var(--blue); outline-offset:2px; }
+.body p, .body li { overflow-wrap:anywhere; }

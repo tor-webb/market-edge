@@ -3,6 +3,8 @@ import os
 os.environ["DATABASE_URL"] = os.environ.get(
     "TEST_DATABASE_URL", "postgresql+psycopg://me:me@localhost:5432/marketedge_test")
 os.environ["COOKIE_SECURE"] = "false"
+os.environ["SECRET_KEY"] = "test-only-secret-key-0123456789abcdef"
+os.environ["SMTP_HOST"] = ""
 
 import uuid
 

@@ -1,11 +1,22 @@
 """Browser journey. Needs the API and web app running; set BASE_URL and SHOTS if wanted."""
+import base64
+import hashlib
+import hmac
 import os
+import struct
+import time
 import uuid
 
 from playwright.sync_api import expect, sync_playwright
 
 BASE = os.environ.get("BASE_URL", "http://localhost:3000")
 SHOTS = os.environ.get("SHOTS")
+
+
+def code_at(secret, step):
+    digest = hmac.new(base64.b32decode(secret), struct.pack(">Q", step), hashlib.sha1).digest()
+    offset = digest[-1] & 15
+    return f"{(struct.unpack('>I', digest[offset:offset + 4])[0] & 0x7FFFFFFF) % 1000000:06d}"
 
 
 def test_journey():
@@ -67,8 +78,27 @@ def test_journey():
         page.get_by_role("link", name="Nairobi Securities Exchange").click()
         expect(page.get_by_text("Safaricom")).to_be_visible()
 
+        # two-step login, using the app's own code generator as the "phone"
+        page.goto(f"{BASE}/account")
+        page.get_by_label("Current password").first.fill("correct horse battery")
+        button("Set up").click()
+        secret = page.get_by_test_id("secret").inner_text()
+        step = int(time.time()) // 30
+        page.get_by_label("6-digit code").fill(code_at(secret, step - 1))
+        button("Turn on").click()
+        expect(page.get_by_test_id("recovery").locator("li")).to_have_count(8)
+        shot("account")
+        button("Sign out").first.click()
+        page.wait_for_url("**/login")
+        page.get_by_label("Email").fill(email)
+        page.get_by_label("Password").fill("correct horse battery")
+        button("Sign in").click()
+        page.get_by_label("Two-step code").fill(code_at(secret, step))
+        button("Sign in").click()
+        page.wait_for_url("**/dashboard")
+
         page.set_viewport_size({"width": 390, "height": 844})
-        for path in ["/", "/dashboard", "/markets", "/instruments", "/paper", "/academy"]:
+        for path in ["/", "/dashboard", "/markets", "/instruments", "/paper", "/academy", "/account"]:
             page.goto(BASE + path)
             page.wait_for_load_state("networkidle")
             assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth"), path
