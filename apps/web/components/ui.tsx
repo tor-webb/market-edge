@@ -6,8 +6,8 @@ import { api, BRAND } from "@/lib/api";
 
 const NAV = [
   ["/dashboard", "Dashboard"], ["/markets", "Global Markets"], ["/instruments", "Instruments"],
-  ["/watchlist", "Watchlist"], ["/paper", "Paper Trading"], ["/research", "Research"],
-  ["/news", "News"], ["/academy", "Academy"], ["/account", "Account"],
+  ["/watchlist", "Watchlist"], ["/charts", "Charts"], ["/paper", "Paper Trading"], ["/research", "Research"],
+  ["/news", "News"], ["/academy", "Academy"], ["/assistant", "Assistant"], ["/account", "Account"],
 ];
 
 export function Shell({ children }: { children: React.ReactNode }) {
@@ -40,7 +40,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
         </div>
       </header>
       <main>{children}</main>
-      <footer>{BRAND} · Paper trading only. No live market data or live trading is connected. Not investment advice.</footer>
+      <footer>{BRAND} · Paper trading only. No live market data or live trading is connected. Simulated prices are invented. Not investment advice.</footer>
     </>
   );
 }

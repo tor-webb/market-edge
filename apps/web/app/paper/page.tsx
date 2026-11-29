@@ -1,4 +1,5 @@
 "use client";
+import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { api, Instrument, useApi } from "@/lib/api";
 import { Panel, State, Title } from "@/components/ui";
@@ -6,7 +7,7 @@ import { Panel, State, Title } from "@/components/ui";
 const when = (s: string) => new Date(s).toLocaleString();
 
 export default function Paper() {
-  const accounts = useApi<{ id: string; name: string }[]>("/paper/accounts");
+  const accounts = useApi<{ id: string; name: string; price_source: string }[]>("/paper/accounts");
   const instruments = useApi<Instrument[]>("/instruments");
   const [accountId, setAccountId] = useState("");
   const [instrumentId, setInstrumentId] = useState("");
@@ -25,6 +26,15 @@ export default function Paper() {
   const state = useApi<any>(accountId ? `/paper/accounts/${accountId}` : null);
   const price = useApi<any>(instrumentId ? `/paper/prices/${instrumentId}` : null);
   const instrument = instruments.data?.find((i) => i.id === instrumentId);
+  const simulated = accounts.data?.find((a) => a.id === accountId)?.price_source === "simulated";
+  const sim = useApi<{ price: string }>(simulated && instrumentId ? `/simulated/${instrumentId}?days=2` : null);
+
+  // Simulated prices move on their own; refreshing also lets waiting orders fill.
+  useEffect(() => {
+    if (!simulated) return;
+    const timer = setInterval(() => { state.reload(); sim.reload(); }, 15000);
+    return () => clearInterval(timer);
+  }, [simulated, state.reload, sim.reload]);
 
   function submit(action: (f: Record<string, string>) => Promise<string>) {
     return async (e: React.FormEvent<HTMLFormElement>) => {
@@ -37,14 +47,14 @@ export default function Paper() {
         setMessage({ text, bad: /rejected/i.test(text) });
         form.reset();
       } catch (err) { setMessage({ text: (err as Error).message, bad: true }); }
-      await Promise.all([state.reload(), price.reload()]);
+      await Promise.all([state.reload(), price.reload(), sim.reload()]);
       setBusy(false);
     };
   }
 
   const createAccount = submit(async (f) => {
     const a = await api("/paper/accounts", "POST", {
-      name: f.name, commission_rate: String(Number(f.commission || 0) / 100), slippage_rate: String(Number(f.slippage || 0) / 100),
+      name: f.name, price_source: f.price_source, commission_rate: String(Number(f.commission || 0) / 100), slippage_rate: String(Number(f.slippage || 0) / 100),
     });
     await accounts.reload(); setAccountId(a.id);
     return "Paper account created. Add virtual funds next.";
@@ -73,7 +83,7 @@ export default function Paper() {
   return (
     <>
       <Title sub="Practise with virtual money">Paper Trading</Title>
-      <div className="banner">SIMULATED. No real money or broker. Orders fill against prices you type in, so results say nothing about real markets. No leverage or short selling.</div>
+      <div className="banner">SIMULATED. No real money or broker. Prices are either invented by a simulator or typed in by you, so results say nothing about real markets. No leverage or short selling.</div>
       {message.text && <p className={message.bad ? "error" : "up"} role="status">{message.text}</p>}
 
       <div className="grid">
@@ -81,10 +91,12 @@ export default function Paper() {
           <State error={accounts.error} loading={!accounts.data}>
             {!!accounts.data?.length && (
               <label>Active account<select value={accountId} onChange={(e) => setAccountId(e.target.value)}>
-                {accounts.data.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}</select></label>
+                {accounts.data.map((a) => <option key={a.id} value={a.id}>{a.name} ({a.price_source === "simulated" ? "simulated prices" : "typed prices"})</option>)}</select></label>
             )}
             <form className="row" onSubmit={createAccount}>
               <label>New account name<input name="name" required maxLength={60} /></label>
+              <label>Prices<select name="price_source">
+                <option value="simulated">Simulated</option><option value="manual">I type them in</option></select></label>
               <label>Commission %<input name="commission" type="number" step="0.01" min="0" max="10" size={6} /></label>
               <label>Slippage %<input name="slippage" type="number" step="0.01" min="0" max="10" size={6} /></label>
               <button disabled={busy}>Create</button>
@@ -102,6 +114,10 @@ export default function Paper() {
         <Panel title="Order ticket">
           <label>Instrument<select value={instrumentId} onChange={(e) => { setInstrumentId(e.target.value); key.current = ""; }}>
             {instruments.data?.map((i) => <option key={i.id} value={i.id}>{i.symbol} · {i.name} ({i.currency})</option>)}</select></label>
+          {simulated ? (
+            <p className="muted">Simulated price (invented, not market data): <b>{sim.data?.price ?? "…"}</b> {instrument?.currency}.{" "}
+              <Link href={`/charts?instrument=${instrumentId}`}>See chart</Link></p>
+          ) : (<>
           <p className="muted">{price.data?.price
             ? `Your price: ${price.data.price} ${instrument?.currency}, entered ${when(price.data.at)}${price.data.usable ? "" : " (stale)"}`
             : "No price entered yet."}</p>
@@ -109,6 +125,7 @@ export default function Paper() {
             <label>Enter a price<input name="price" type="number" step="any" min="0" required /></label>
             <button className="ghost" disabled={busy || !instrumentId}>Record price</button>
           </form>
+          </>)}
           <form className="row" onSubmit={order} onChange={() => { key.current = ""; }}>
             <label>Side<select name="side"><option value="buy">Buy</option><option value="sell">Sell</option></select></label>
             <label>Type<select value={orderType} onChange={(e) => setOrderType(e.target.value)}>
@@ -138,7 +155,7 @@ export default function Paper() {
                   <div className="scroll"><table><thead><tr><th>Symbol</th><th>Quantity</th><th>Cost</th><th>Value</th><th>Gain / loss</th></tr></thead>
                     <tbody>{s.positions.map((p: any) => (
                       <tr key={p.instrument.id}><td>{p.instrument.symbol}</td><td>{p.quantity}</td><td>{p.cost} {p.instrument.currency}</td>
-                        <td title={p.priced_at ? `Your price from ${when(p.priced_at)}` : ""}>{p.value ?? "—"}</td>
+                        <td title={p.priced_at ? `${simulated ? "Simulated" : "Your"} price from ${when(p.priced_at)}` : ""}>{p.value ?? "—"}</td>
                         <td className={Number(p.unrealised) < 0 ? "down" : "up"}>{p.unrealised ?? "—"}</td></tr>
                     ))}</tbody></table></div>
                 </State>

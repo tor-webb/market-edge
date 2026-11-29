@@ -16,6 +16,11 @@ class Settings(BaseSettings):
     smtp_password: str = ""
     smtp_from: str = ""
     web_url: str = "http://localhost:3000"
+    # The assistant is "not configured" while anthropic_api_key is empty.
+    anthropic_api_key: str = ""
+    ai_model: str = "claude-haiku-5-5"
+    ai_user_daily_limit: int = 30
+    ai_total_daily_limit: int = 500
 
 
 settings = Settings()

@@ -18,6 +18,7 @@ export default function InstrumentTable({ items, watched, onChange }:
                 <button className="ghost" onClick={async () => {
                   await api(`/watchlist/${i.id}`, watched.has(i.id) ? "DELETE" : "PUT"); onChange();
                 }}>{watched.has(i.id) ? "Unwatch" : "Watch"}</button>
+                <Link className="ghost button" href={`/charts?instrument=${i.id}`}>Chart</Link>
                 <Link className="ghost button" href={`/paper?instrument=${i.id}`}>Trade</Link>
               </td>
             </tr>

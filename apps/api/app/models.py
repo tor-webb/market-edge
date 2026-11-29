@@ -109,6 +109,7 @@ class PaperAccount(Base):
     name: Mapped[str] = mapped_column(String(60))
     commission_rate: Mapped[Decimal] = mapped_column(default=Decimal("0"))  # fraction
     slippage_rate: Mapped[Decimal] = mapped_column(default=Decimal("0"))  # fraction
+    price_source: Mapped[str] = mapped_column(String(10), default="manual", server_default="manual")
     created_at: Mapped[datetime] = mapped_column(default=now)
 
 

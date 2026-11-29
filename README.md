@@ -1,6 +1,6 @@
 # Market Edge
 
-African and global markets platform. **Current stage: paper trading only.** No live market data, broker or payments are connected.
+African and global markets platform. **Current stage: paper trading only.** No live market data, broker or payments are connected; simulated prices are invented.
 
 ## Run it
 
@@ -10,7 +10,7 @@ With Docker:
 
 Then open http://localhost:3000.
 
-Two-step login needs `SECRET_KEY`; email confirmation and password reset need SMTP settings. Copy `.env.example` to `.env` and fill them in (Docker Compose reads it). Without Docker, set them in the API's environment.
+The AI assistant needs `ANTHROPIC_API_KEY` (each message is billed to that key). Two-step login needs `SECRET_KEY`; email confirmation and password reset need SMTP settings. Copy `.env.example` to `.env` and fill them in (Docker Compose reads it). Without Docker, set them in the API's environment.
 
 Without Docker (Python 3.13, Node 22, PostgreSQL 16 with database `marketedge` owned by user `me`, password `me`):
 

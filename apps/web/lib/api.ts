@@ -1,5 +1,5 @@
 "use client";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 export const BRAND = "Market Edge";
 
@@ -37,16 +37,22 @@ export async function api<T = any>(path: string, method = "GET", body?: unknown)
 export function useApi<T>(path: string | null) {
   const [data, setData] = useState<T>();
   const [error, setError] = useState("");
+  const latest = useRef(0);
   const reload = useCallback(async () => {
+    // Only the newest request may update the screen; a slower, older answer is dropped.
+    const request = ++latest.current;
     if (!path) return;
     try {
-      setData(await api<T>(path));
+      const result = await api<T>(path);
+      if (request !== latest.current) return;
+      setData(result);
       setError("");
     } catch (e) {
+      if (request !== latest.current) return;
       if (e instanceof ApiError && e.status === 401) window.location.href = "/login";
       else setError((e as Error).message);
     }
   }, [path]);
-  useEffect(() => { setData(undefined); reload(); }, [reload]);
+  useEffect(() => { setData(undefined); setError(""); reload(); }, [reload]);
   return { data, error, reload };
 }

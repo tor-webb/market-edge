@@ -50,6 +50,7 @@ def test_journey():
         page.get_by_role("link", name="Trade", exact=True).click()
 
         page.get_by_label("New account name").fill("Practice")
+        page.locator("select[name=price_source]").select_option("manual")
         button("Create").click()
         expect(page.get_by_role("status")).to_contain_text("created")
         expect(page.get_by_label("Currency")).to_have_value("KES")
@@ -63,7 +64,7 @@ def test_journey():
         button("Place simulated order").click()
         expect(page.get_by_role("status")).to_contain_text("filled at 20")
 
-        page.get_by_label("Type").select_option("limit")
+        page.locator("select:has(option[value=stop])").select_option("limit")
         page.get_by_label("Quantity").fill("10")
         page.get_by_label("Limit price").fill("18")
         button("Place simulated order").click()
@@ -71,6 +72,42 @@ def test_journey():
         button("Cancel").click()
         expect(page.get_by_role("status")).to_contain_text("cancelled")
         shot("paper")
+
+        page.get_by_label("New account name").fill("Simulator")
+        page.locator("select[name=price_source]").select_option("simulated")
+        button("Create").click()
+        expect(page.get_by_text("Simulated price (invented")).to_be_visible()
+        page.get_by_label("Virtual amount").fill("100000")
+        button("Add funds").click()
+        expect(page.get_by_role("status")).to_contain_text("funds added")
+        page.locator("select:has(option[value=stop])").select_option("market")
+        page.get_by_label("Quantity").fill("5")
+        button("Place simulated order").click()
+        expect(page.get_by_role("status")).to_contain_text("filled at")
+
+        page.get_by_role("link", name="See chart").click()
+        expect(page.get_by_text("SIMULATED DATA")).to_be_visible()
+        expect(page.get_by_test_id("chart").locator("canvas").first).to_be_visible()
+        page.wait_for_timeout(500)
+        shot("chart")
+
+        page.goto(f"{BASE}/assistant")
+        expect(page.get_by_text("not configured")).to_be_visible()
+
+        # chat screen, with the server's answers faked in the browser: no AI is called
+        def fake(route):
+            if route.request.method == "GET":
+                route.fulfill(json={"configured": True})
+            else:
+                route.fulfill(json={"reply": "Stand-in answer"})
+
+        page.route("**/api/v1/assistant", fake)
+        page.reload()
+        page.get_by_label("Your question").fill("What is a stop order?")
+        button("Send").click()
+        expect(page.get_by_text("Stand-in answer")).to_be_visible()
+        shot("assistant")
+        page.unroute("**/api/v1/assistant")
 
         page.goto(f"{BASE}/markets")
         expect(page.get_by_role("link", name="Nairobi Securities Exchange")).to_be_visible()
@@ -98,7 +135,7 @@ def test_journey():
         page.wait_for_url("**/dashboard")
 
         page.set_viewport_size({"width": 390, "height": 844})
-        for path in ["/", "/dashboard", "/markets", "/instruments", "/paper", "/academy", "/account"]:
+        for path in ["/", "/dashboard", "/markets", "/instruments", "/paper", "/charts", "/assistant", "/academy", "/account"]:
             page.goto(BASE + path)
             page.wait_for_load_state("networkidle")
             assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth"), path

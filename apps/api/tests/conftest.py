@@ -5,6 +5,7 @@ os.environ["DATABASE_URL"] = os.environ.get(
 os.environ["COOKIE_SECURE"] = "false"
 os.environ["SECRET_KEY"] = "test-only-secret-key-0123456789abcdef"
 os.environ["SMTP_HOST"] = ""
+os.environ["ANTHROPIC_API_KEY"] = ""
 
 import uuid
 

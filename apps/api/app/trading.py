@@ -9,6 +9,7 @@ from decimal import ROUND_HALF_UP, Decimal
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from . import simulator
 from .config import settings
 from .models import (Instrument, LedgerEntry, LedgerTransaction, Order, PaperAccount,
                      Position, Price, now)
@@ -87,6 +88,22 @@ def fresh_price(db: Session, user_id, instrument_id) -> Decimal | None:
     return None
 
 
+def price_for(db: Session, account: PaperAccount, instrument_id) -> Decimal | None:
+    """The price this account trades on: invented by the simulator, or typed in by the user."""
+    if account.price_source == "simulated":
+        return simulator.price(instrument_id, now())
+    return fresh_price(db, account.user_id, instrument_id)
+
+
+def run_simulated(db: Session, account: PaperAccount):
+    """Check waiting orders against the simulated price right now. Moves between checks are missed."""
+    if account.price_source != "simulated":
+        return
+    for order in sorted(open_orders(db, account.id), key=lambda o: o.created_at):
+        try_fill(db, account, order, simulator.price(order.instrument_id, now()))
+        db.flush()
+
+
 def triggers(order: Order, price: Decimal) -> bool:
     if order.order_type == "market":
         return True
@@ -143,7 +160,7 @@ def try_fill(db: Session, account: PaperAccount, order: Order, price: Decimal):
 
 
 def place(db: Session, account: PaperAccount, instrument: Instrument, order: Order):
-    price = fresh_price(db, account.user_id, instrument.id)
+    price = price_for(db, account, instrument.id)
     order.status = "open"
     if settings.trading_suspended:
         reject(order, "Trading is suspended")
@@ -167,7 +184,8 @@ def place(db: Session, account: PaperAccount, instrument: Instrument, order: Ord
 
 def evaluate(db: Session, user_id, instrument_id, price: Decimal):
     """Run the user's waiting orders against a newly recorded price, oldest first."""
-    accounts = db.scalars(select(PaperAccount).where(PaperAccount.user_id == user_id)
+    accounts = db.scalars(select(PaperAccount).where(PaperAccount.user_id == user_id,
+                                                     PaperAccount.price_source == "manual")
                           .order_by(PaperAccount.id)).all()
     for item in accounts:
         account = lock_account(db, item.id)

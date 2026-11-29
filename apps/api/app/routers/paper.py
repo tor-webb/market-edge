@@ -7,10 +7,10 @@ from pydantic import BaseModel, Field, model_validator
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from .. import trading
+from .. import simulator, trading
 from ..db import get_db
 from ..models import (AuditLog, Instrument, LedgerTransaction, Order, PaperAccount, Position,
-                      Price, User)
+                      Price, User, now)
 from ..security import current_user
 from .markets import instrument_out, visible_instrument
 
@@ -36,6 +36,7 @@ class NewAccount(BaseModel):
     name: str = Field(min_length=1, max_length=60)
     commission_rate: Decimal = amount(default=Decimal("0"), ge=0, le=Decimal("0.1"))
     slippage_rate: Decimal = amount(default=Decimal("0"), ge=0, le=Decimal("0.1"))
+    price_source: Literal["manual", "simulated"] = "manual"  # fixed for the life of the account
 
 
 @router.get("/accounts")
@@ -43,7 +44,7 @@ def accounts(user: User = Depends(current_user), db: Session = Depends(get_db)):
     found = db.scalars(select(PaperAccount).where(PaperAccount.user_id == user.id)
                        .order_by(PaperAccount.created_at))
     return [{"id": a.id, "name": a.name, "commission_rate": text(a.commission_rate),
-             "slippage_rate": text(a.slippage_rate)} for a in found]
+             "slippage_rate": text(a.slippage_rate), "price_source": a.price_source} for a in found]
 
 
 @router.post("/accounts", status_code=201)
@@ -72,6 +73,7 @@ def add_funds(account_id: UUID, body: Funding, user: User = Depends(current_user
 @router.get("/accounts/{account_id}")
 def summary(account_id: UUID, user: User = Depends(current_user), db: Session = Depends(get_db)):
     account = own_account(db, user, account_id)
+    trading.run_simulated(db, account)
     cash = [{"currency": c, "total": text(v),
              "reserved": text(trading.reserved_cash(db, account, c)),
              "available": text(v - trading.reserved_cash(db, account, c))}
@@ -79,11 +81,16 @@ def summary(account_id: UUID, user: User = Depends(current_user), db: Session = 
     positions = []
     for p in db.scalars(select(Position).where(Position.account_id == account_id)):
         instrument = db.get(Instrument, p.instrument_id)
-        last = trading.latest_price(db, user.id, instrument.id)
-        value = trading.money(p.quantity * last.price * instrument.price_multiplier) if last else None
+        if account.price_source == "simulated":
+            last_price, priced_at = simulator.price(instrument.id, now()), now()
+        else:
+            last = trading.latest_price(db, user.id, instrument.id)
+            last_price, priced_at = (last.price, last.created_at) if last else (None, None)
+        value = (None if last_price is None
+                 else trading.money(p.quantity * last_price * instrument.price_multiplier))
         positions.append({"instrument": instrument_out(instrument), "quantity": text(p.quantity),
-                          "cost": text(p.cost), "last_price": text(last.price) if last else None,
-                          "priced_at": last.created_at if last else None, "value": text(value),
+                          "cost": text(p.cost), "last_price": text(last_price),
+                          "priced_at": priced_at, "value": text(value),
                           "unrealised": text(value - p.cost) if value is not None else None})
     # ledger convention: a gain is a negative (credit) balance
     realised = {c: text(-v) for c, v in trading.balances(db, account_id, "realised_pnl").items()}
@@ -92,8 +99,8 @@ def summary(account_id: UUID, user: User = Depends(current_user), db: Session = 
                          .order_by(LedgerTransaction.created_at.desc()).limit(50))
     orders = db.scalars(select(Order).where(Order.account_id == account_id)
                         .order_by(Order.created_at.desc()).limit(100))
-    return {
-        "simulated": True, "cash": cash, "positions": positions, "realised": realised, "fees": fees,
+    result = {
+        "simulated": True, "price_source": account.price_source, "cash": cash, "positions": positions, "realised": realised, "fees": fees,
         "history": [{"kind": h.kind, "memo": h.memo, "at": h.created_at} for h in history],
         "orders": [{"id": o.id, "symbol": db.get(Instrument, o.instrument_id).symbol, "side": o.side,
                     "order_type": o.order_type, "quantity": text(o.quantity),
@@ -101,6 +108,8 @@ def summary(account_id: UUID, user: User = Depends(current_user), db: Session = 
                     "fee": text(o.fee), "status": o.status, "reason": o.reason, "note": o.note,
                     "at": o.created_at} for o in orders],
     }
+    db.commit()  # keeps any simulated fills, and releases the account lock
+    return result
 
 
 class NewOrder(BaseModel):

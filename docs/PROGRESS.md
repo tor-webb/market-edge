@@ -18,9 +18,23 @@
 - Commission and slippage settings, duplicate-order protection, cash and holding reservation, trading kill switch
 - Dashboard, Academy starter lessons, light and dark themes, phone layout
 
+- Simulated prices (invented) with daily candlestick, volume and 20-day average charts
+- Paper accounts choose simulated or typed prices at creation
+- AI assistant (Claude API), off until `ANTHROPIC_API_KEY` is set; daily caps per user and in total
+
+## Simulator
+
+- Prices are invented from the instrument and the time. They start near 100 and are unrelated to real prices, correlations, market hours or liquidity. The series is computable from the code, so it must never be used for competitions or anything of value.
+- Waiting orders are checked only when placed or when the paper page is loaded or refreshed. Moves in between are missed.
+
+## AI assistant
+
+- Sends only what the user types. It cannot see accounts or place orders. Chats are not stored.
+- Tested with a stand-in only; never called with a real key. Answer quality is untested.
+
 ## Paper trading assumptions
 
-- Fills use prices the user types in. A price is usable for 24 hours.
+- Fills use the account's price source. A typed price is usable for 24 hours.
 - A waiting order is checked when it is placed and when a new price is recorded. Orders are good till cancelled.
 - Long only and fully funded. Forex is a purchase of base-currency units, not a margin contract. Commodities have no futures expiry or contract size.
 - No conversion between currencies. Bonds are per 100 face, without accrued interest or coupons.
@@ -29,7 +43,7 @@
 ## Not built yet
 
 - Passkeys, login notifications, user roles, admin portal
-- Charts, quotes, market data adapters, screener, company research, news, calendar, IPO centre
+- Real quotes, market data adapters, intraday and advanced charts, screener, company research, news, calendar, IPO centre
 - Portfolio analytics, corporate actions, wallets, payments, currency conversion
 - Backtesting, strategies, alerts, public API keys, WebSockets, mobile apps
 - Redis and background workers (nothing needs them yet), production deployment, backups
@@ -53,4 +67,4 @@
 
 ## Next
 
-The data provider interface and charts.
+The data provider interface, then the screener.

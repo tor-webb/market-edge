@@ -10,7 +10,7 @@ export default function Dashboard() {
   return (
     <>
       <Title sub="Your markets at a glance">Market Dashboard</Title>
-      <div className="banner">Market data is not configured. No prices are shown until a licensed provider is connected.</div>
+      <div className="banner">Real market data is not configured. Charts and simulated paper accounts use invented prices.</div>
       <div className="grid">
         <Panel title="Watchlist">
           <State error={watch.error} loading={!watch.data} empty={watch.data?.length === 0 && "Nothing watched yet."}>

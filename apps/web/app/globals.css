@@ -8,8 +8,8 @@ a { color:var(--blue); text-decoration:none; }
 header { display:flex; flex-wrap:wrap; gap:12px; align-items:center; justify-content:space-between;
   padding:10px 16px; border-bottom:1px solid var(--line); }
 .brand { color:var(--text); font-size:20px; font-weight:700; } .brand b { color:var(--gold); }
-nav { display:flex; gap:4px; overflow-x:auto; max-width:100%; }
-nav a { color:var(--muted); padding:6px 10px; border-radius:6px; white-space:nowrap; }
+nav { display:flex; gap:2px; overflow-x:auto; max-width:100%; }
+nav a { color:var(--muted); padding:6px 7px; border-radius:6px; white-space:nowrap; }
 nav a.active { background:var(--gold); color:var(--on-gold); font-weight:600; }
 main { max-width:1280px; margin:0 auto; padding:16px; min-height:75vh; }
 footer { padding:14px 16px; border-top:1px solid var(--line); color:var(--muted); font-size:12px; }
@@ -42,3 +42,8 @@ label { display:flex; flex-direction:column; gap:3px; color:var(--muted); font-s
 .hero { padding:48px 0 24px; } .hero h1 { font-size:clamp(30px,6vw,52px); line-height:1.15; } .hero h1 b { color:var(--gold); }
 :focus-visible { outline:2px solid var(--blue); outline-offset:2px; }
 .body p, .body li { overflow-wrap:anywhere; }
+.chart { height:420px; width:100%; }
+.chat { display:flex; flex-direction:column; gap:8px; min-height:200px; max-height:55vh; overflow-y:auto; margin-bottom:10px; }
+.msg { border:1px solid var(--line); border-radius:8px; padding:8px 12px; white-space:pre-wrap; overflow-wrap:anywhere; max-width:85%; }
+.msg.user { align-self:flex-end; background:var(--head); }
+textarea { font:inherit; width:100%; background:var(--bg); color:var(--text); border:1px solid var(--line); border-radius:6px; padding:8px; }
