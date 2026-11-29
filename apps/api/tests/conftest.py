@@ -6,6 +6,8 @@ os.environ["COOKIE_SECURE"] = "false"
 os.environ["SECRET_KEY"] = "test-only-secret-key-0123456789abcdef"
 os.environ["SMTP_HOST"] = ""
 os.environ["ANTHROPIC_API_KEY"] = ""
+os.environ["LOGIN_EMAIL_CODE"] = "false"
+os.environ["KYC_ENABLED"] = "false"
 
 import uuid
 

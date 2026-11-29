@@ -36,6 +36,7 @@ class User(Base):
     totp_last_step: Mapped[int] = mapped_column(default=0, server_default="0")
     code_failures: Mapped[int] = mapped_column(default=0, server_default="0")
     code_locked_until: Mapped[datetime | None]
+    is_admin: Mapped[bool] = mapped_column(default=False, server_default="false")
 
 
 class UserSession(Base):
@@ -60,6 +61,29 @@ class RecoveryCode(Base):
     __tablename__ = "recovery_codes"
     code_hash: Mapped[str] = mapped_column(String(64), primary_key=True)
     user_id: Mapped[uuid.UUID] = fk("users.id")
+
+
+class LoginCode(Base):
+    """The latest emailed sign-in code for a user."""
+    __tablename__ = "login_codes"
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id"), primary_key=True)
+    code_hash: Mapped[str] = mapped_column(String(64))
+    expires_at: Mapped[datetime]
+    sent_at: Mapped[datetime]
+    attempts: Mapped[int] = mapped_column(default=0)
+
+
+class IdentityCheck(Base):
+    __tablename__ = "identity_checks"
+    id: Mapped[uuid.UUID] = pk()
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id"), unique=True)
+    status: Mapped[str] = mapped_column(String(10), index=True)  # pending|approved|rejected
+    id_image: Mapped[bytes | None]  # encrypted JPEG
+    selfie_image: Mapped[bytes | None]  # encrypted JPEG
+    consent_at: Mapped[datetime]
+    decided_at: Mapped[datetime | None]
+    decided_by: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id"))
+    reason: Mapped[str] = mapped_column(String(200), default="")
 
 
 class AuditLog(Base):

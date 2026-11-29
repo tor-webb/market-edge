@@ -3,17 +3,52 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import { api, BRAND } from "@/lib/api";
+import { Icon, Logo } from "./icons";
 
-const NAV = [
-  ["/dashboard", "Dashboard"], ["/markets", "Global Markets"], ["/instruments", "Instruments"],
-  ["/watchlist", "Watchlist"], ["/charts", "Charts"], ["/paper", "Paper Trading"], ["/research", "Research"],
-  ["/news", "News"], ["/academy", "Academy"], ["/assistant", "Assistant"], ["/account", "Account"],
+const GROUPS: [string, [string, string, string][]][] = [
+  ["Markets", [["/dashboard", "Dashboard", "dashboard"], ["/markets", "Global Markets", "markets"],
+    ["/instruments", "Instruments", "search"], ["/watchlist", "Watchlist", "star"], ["/charts", "Charts", "chart"]]],
+  ["Practise", [["/paper", "Paper Trading", "trade"], ["/assistant", "Assistant", "assistant"], ["/academy", "Academy", "academy"]]],
+  ["Intelligence", [["/research", "Research", "research"], ["/news", "News", "news"]]],
+  ["You", [["/account", "Account", "account"], ["/identity", "Verify identity", "identity"]]],
 ];
+// Pages shown without the workspace frame
+const PLAIN = ["/", "/login", "/forgot", "/reset", "/verify"];
+
+type Me = { email: string; is_admin: boolean };
+type Quote = { id: string; symbol: string; price: string; change: number };
+
+function Ticker() {
+  const [items, setItems] = useState<Quote[]>([]);
+  useEffect(() => {
+    const load = () => api("/simulated").then((r) => setItems(r.items)).catch(() => setItems([]));
+    load();
+    const timer = setInterval(load, 30000);
+    return () => clearInterval(timer);
+  }, []);
+  if (!items.length) return null;
+  return (
+    <div className="ticker scroll" aria-label="Simulated prices">
+      <span className="chip">Simulated</span>
+      {items.map((i) => (
+        <Link key={i.id} href={`/charts?instrument=${i.id}`}>
+          <b>{i.symbol}</b> {Number(i.price).toFixed(2)}{" "}
+          <span className={i.change < 0 ? "down" : "up"}>{i.change < 0 ? "▼" : "▲"} {Math.abs(i.change).toFixed(2)}%</span>
+        </Link>
+      ))}
+    </div>
+  );
+}
 
 export function Shell({ children }: { children: React.ReactNode }) {
   const path = usePathname();
-  const [email, setEmail] = useState<string | null>(null);
-  useEffect(() => { api("/auth/me").then((u) => setEmail(u.email)).catch(() => setEmail(null)); }, [path]);
+  const [me, setMe] = useState<Me | null>(null);
+  const [open, setOpen] = useState(false);
+  const plain = PLAIN.includes(path);
+  useEffect(() => {
+    setOpen(false);
+    api("/auth/me").then(setMe).catch(() => setMe(null));
+  }, [path]);
 
   function toggleTheme() {
     const next = document.documentElement.dataset.theme === "light" ? "dark" : "light";
@@ -21,27 +56,42 @@ export function Shell({ children }: { children: React.ReactNode }) {
     try { localStorage.setItem("theme", next); } catch {}
   }
 
+  const groups = me?.is_admin ? [...GROUPS, ["Staff", [["/admin", "Identity review", "admin"]]] as (typeof GROUPS)[number]] : GROUPS;
   return (
-    <>
-      <header>
-        <Link href="/" className="brand">MARKET <b>EDGE</b></Link>
-        <nav aria-label="Main">
-          {NAV.map(([href, label]) => (
-            <Link key={href} href={href} className={path.startsWith(href) ? "active" : ""}>{label}</Link>
-          ))}
-        </nav>
-        <div className="row">
-          <button className="ghost" onClick={toggleTheme}>Light / dark</button>
-          {email ? (
-            <button className="ghost" title={email} onClick={async () => {
+    <div className={plain ? "plain" : "app"}>
+      {!plain && (
+        <aside className={open ? "open" : ""}>
+          <Link href="/dashboard" className="brand"><Logo /> Market Edge</Link>
+          <nav aria-label="Main">
+            {groups.map(([group, links]) => (
+              <div key={group}>
+                <p>{group}</p>
+                {links.map(([href, label, icon]) => (
+                  <Link key={href} href={href} className={path.startsWith(href) ? "active" : ""}><Icon name={icon} />{label}</Link>
+                ))}
+              </div>
+            ))}
+          </nav>
+        </aside>
+      )}
+      <div className="frame">
+        <header>
+          {plain ? <Link href="/" className="brand"><Logo /> Market Edge</Link> : (
+            <button className="ghost menu" aria-label="Menu" aria-expanded={open} onClick={() => setOpen(!open)}><Icon name="menu" /></button>
+          )}
+          <span className="mode">{plain ? "" : "Paper trading"}</span>
+          <button className="ghost" onClick={toggleTheme} aria-label="Light or dark theme"><Icon name="theme" /></button>
+          {me ? (
+            <button className="ghost" title={me.email} onClick={async () => {
               await api("/auth/logout", "POST"); window.location.href = "/login";
             }}>Sign out</button>
           ) : <Link href="/login" className="ghost button">Sign in</Link>}
-        </div>
-      </header>
-      <main>{children}</main>
-      <footer>{BRAND} · Paper trading only. No live market data or live trading is connected. Simulated prices are invented. Not investment advice.</footer>
-    </>
+        </header>
+        {!plain && me && <Ticker />}
+        <main>{children}</main>
+        <footer>{BRAND}. Paper trading only. No live market data or live trading is connected. Simulated prices are invented. Not investment advice.</footer>
+      </div>
+    </div>
   );
 }
 

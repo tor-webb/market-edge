@@ -22,6 +22,24 @@
 - Paper accounts choose simulated or typed prices at creation
 - AI assistant (Claude API), off until `ANTHROPIC_API_KEY` is set; daily caps per user and in total
 
+- Emailed 6-digit code at sign-up and sign-in (when SMTP is set), unless the account uses an authenticator app
+- ID document and selfie upload with manual admin review, off unless `KYC_ENABLED=true`
+- Redesigned workspace: sidebar, simulated price ticker, dashboard, heatmap, landing page
+
+## Identity verification
+
+- A person compares the photos. There is no face matching, liveness check or document authenticity check.
+- Photos are re-encoded and encrypted with a key derived from `SECRET_KEY`. Losing or changing that key makes them unreadable. Database backups keep deleted photos until the backups expire.
+- Make a reviewer with `python -m app.make_admin <email>`; they must use an authenticator app and cannot review themselves.
+- Before turning it on with real people: register with the Office of the Data Protection Commissioner (financial services have no size exemption), publish a privacy notice, decide how long to keep photos, and get legal advice. Biometric data is treated as sensitive.
+- Nothing is yet gated on verification, because there is no live trading.
+
+## Supabase (later)
+
+- The app uses plain PostgreSQL, so it should need only `DATABASE_URL` (in the form `postgresql+psycopg://...`). Not tested against Supabase.
+- All tables have row level security enabled with no policies, to keep them out of Supabase's data API. New tables must do the same; a test enforces it.
+- The app must connect as the table owner. Run migrations with that same role.
+
 ## Simulator
 
 - Prices are invented from the instrument and the time. They start near 100 and are unrelated to real prices, correlations, market hours or liquidity. The series is computable from the code, so it must never be used for competitions or anything of value.
@@ -42,7 +60,7 @@
 
 ## Not built yet
 
-- Passkeys, login notifications, user roles, admin portal
+- Passkeys, login notifications, staff roles beyond one admin flag, full admin portal
 - Real quotes, market data adapters, intraday and advanced charts, screener, company research, news, calendar, IPO centre
 - Portfolio analytics, corporate actions, wallets, payments, currency conversion
 - Backtesting, strategies, alerts, public API keys, WebSockets, mobile apps
@@ -58,11 +76,13 @@
 
 - Sign-in throttling is per email address and per server process. Someone can deliberately block another person's sign-in for a few minutes at a time, or use up their reset emails. Registration and attempts across many addresses are not limited. Fix before public launch: per-client limits using an IP set by a trusted proxy.
 - Registration reveals whether an email already has an account.
+- Where the only second step is an emailed code, whoever controls the mailbox can reset the password and sign in. An authenticator app is stronger.
+- With email not configured there are no emailed codes: sign-in needs the password only.
 - Email sending has been tested with a stand-in only, never with a real mail server.
 - There is no way to recover an account if both the authenticator and all recovery codes are lost.
 - Exchange details are reference entries and have not been checked against each exchange. Codes are internal, not MICs.
 - The seeded instrument list is a small starter set.
-- Sign-in code had one automated review by a separate AI agent (27 November 2026). The fixes for its findings are covered by tests but were not re-reviewed. No professional security audit. Not ready to be exposed to the public.
+- Sign-in code had one automated review by a separate AI agent (27 November 2026). The fixes for its findings are covered by tests but were not re-reviewed. Sign-in codes and identity upload had the same kind of single review on 29 November 2026. No professional security audit. Not ready to be exposed to the public.
 - The Docker setup has not been run.
 
 ## Next

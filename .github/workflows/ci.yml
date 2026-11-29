@@ -25,7 +25,7 @@ jobs:
         working-directory: apps/web
         run: npm ci && npm run build
       - name: Browser journey
-        env: { COOKIE_SECURE: "false", SECRET_KEY: "ci-only-secret-key-0123456789abcdef" }
+        env: { COOKIE_SECURE: "false", SECRET_KEY: "ci-only-secret-key-0123456789abcdef", KYC_ENABLED: "true" }
         run: |
           python -m playwright install --with-deps chromium
           (cd apps/api && alembic upgrade head && python -m app.seed && uvicorn app.main:app --port 8000 &)

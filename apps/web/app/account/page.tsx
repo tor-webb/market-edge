@@ -3,7 +3,7 @@ import { useState } from "react";
 import { api, useApi } from "@/lib/api";
 import { Panel, State, Title } from "@/components/ui";
 
-type Me = { email: string; email_verified: boolean; two_step: boolean; email_configured: boolean; two_step_available: boolean };
+type Me = { email: string; email_verified: boolean; two_step: boolean; email_configured: boolean; two_step_available: boolean; email_codes: boolean };
 type Session = { id: string; user_agent: string; created_at: string; current: boolean };
 
 export default function Account() {
@@ -48,7 +48,8 @@ export default function Account() {
             </Panel>
 
             <Panel title="Two-step login">
-              <p>Status: <b>{u.two_step ? "On" : "Off"}</b></p>
+              <p>Authenticator app: <b>{u.two_step ? "On" : "Off"}</b></p>
+              {u.email_codes && !u.two_step && <p className="muted">A code is emailed to you at each sign-in. An authenticator app is stronger and replaces the emailed code.</p>}
               {!u.two_step_available && <p className="muted">Not configured on this server (SECRET_KEY).</p>}
               {u.two_step_available && u.email_configured && !u.email_verified && !u.two_step && <p className="muted">Confirm your email first.</p>}
               {u.two_step_available && (u.email_verified || !u.email_configured) && !u.two_step && !setup && (

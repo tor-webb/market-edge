@@ -4,6 +4,8 @@ import hashlib
 import hmac
 import os
 import struct
+import subprocess
+import sys
 import time
 import uuid
 
@@ -11,6 +13,7 @@ from playwright.sync_api import expect, sync_playwright
 
 BASE = os.environ.get("BASE_URL", "http://localhost:3000")
 SHOTS = os.environ.get("SHOTS")
+API_DIR = os.path.join(os.path.dirname(__file__), "..", "apps", "api")
 
 
 def code_at(secret, step):
@@ -34,6 +37,20 @@ def test_journey():
         def button(name):
             return page.get_by_role("button", name=name, exact=True)
 
+        page.goto(BASE)
+        shot("landing")
+
+        # emailed-code screen, with the server's answer faked in the browser (no mail server here)
+        page.route("**/api/v1/auth/register", lambda r: r.fulfill(status=201, json={"email": email, "needs_code": True}))
+        page.goto(f"{BASE}/login")
+        button("New here? Create an account").click()
+        page.get_by_label("Email").fill(email)
+        page.get_by_label("Password").fill("correct horse battery")
+        button("Create account").click()
+        expect(page.get_by_label("Code from your email")).to_be_visible()
+        shot("code")
+        page.unroute("**/api/v1/auth/register")
+
         page.goto(f"{BASE}/dashboard")
         page.wait_for_url("**/login")
         button("New here? Create an account").click()
@@ -41,6 +58,10 @@ def test_journey():
         page.get_by_label("Password").fill("correct horse battery")
         button("Create account").click()
         page.wait_for_url("**/dashboard")
+        expect(page.get_by_role("heading", name="Heatmap (simulated)")).to_be_visible()
+        expect(page.get_by_label("Simulated prices")).to_be_visible()
+        page.wait_for_timeout(500)
+        shot("dashboard")
 
         page.goto(f"{BASE}/instruments")
         page.get_by_label("Symbol or name").fill("SCOM")
@@ -134,11 +155,42 @@ def test_journey():
         button("Sign in").click()
         page.wait_for_url("**/dashboard")
 
+        # ID and selfie: another person submits, this user reviews as administrator
+        photo = {"name": "p.png", "mimeType": "image/png", "buffer": page.screenshot()}
+        applicant = browser.new_context().new_page()
+        applicant.goto(f"{BASE}/login")
+        applicant.get_by_role("button", name="New here? Create an account").click()
+        other = f"{uuid.uuid4().hex}@example.com"
+        applicant.get_by_label("Email").fill(other)
+        applicant.get_by_label("Password").fill("correct horse battery")
+        applicant.get_by_role("button", name="Create account", exact=True).click()
+        applicant.wait_for_url("**/dashboard")
+        applicant.goto(f"{BASE}/identity")
+        applicant.locator("input[name=id]").set_input_files(photo)
+        applicant.locator("input[name=selfie]").set_input_files(photo)
+        applicant.get_by_role("checkbox").check()
+        applicant.get_by_role("button", name="Send for review").click()
+        expect(applicant.get_by_role("heading", name="Waiting for review")).to_be_visible()
+
+        subprocess.run([sys.executable, "-m", "app.make_admin", email], cwd=API_DIR, check=True)
+        page.goto(f"{BASE}/admin")
+        page.locator("tr", has_text=other).get_by_role("button", name="Review").click()
+        expect(page.get_by_alt_text("Selfie")).to_be_visible()
+        page.wait_for_function("[...document.images].every(i => i.complete && i.naturalWidth > 0)")
+        button("Approve").click()
+        expect(page.locator("tr", has_text=other)).to_have_count(0)
+        applicant.reload()
+        expect(applicant.get_by_role("heading", name="Verified")).to_be_visible()
+
         page.set_viewport_size({"width": 390, "height": 844})
-        for path in ["/", "/dashboard", "/markets", "/instruments", "/paper", "/charts", "/assistant", "/academy", "/account"]:
+        for path in ["/", "/dashboard", "/markets", "/instruments", "/paper", "/charts", "/assistant", "/academy", "/account", "/identity", "/admin", "/login"]:
             page.goto(BASE + path)
             page.wait_for_load_state("networkidle")
             assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth"), path
         shot("mobile")
+        page.goto(f"{BASE}/dashboard")
+        page.get_by_role("button", name="Menu").click()
+        page.get_by_role("link", name="Paper Trading", exact=True).click()
+        page.wait_for_url("**/paper")
         assert not problems, problems
         browser.close()

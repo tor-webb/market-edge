@@ -16,6 +16,10 @@ class Settings(BaseSettings):
     smtp_password: str = ""
     smtp_from: str = ""
     web_url: str = "http://localhost:3000"
+    # With email configured, accounts without an authenticator app get a code by email at sign-in.
+    login_email_code: bool = True
+    # ID and selfie collection. Leave off until you may lawfully collect them.
+    kyc_enabled: bool = False
     # The assistant is "not configured" while anthropic_api_key is empty.
     anthropic_api_key: str = ""
     ai_model: str = "claude-haiku-5-5"

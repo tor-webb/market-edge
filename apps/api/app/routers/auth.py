@@ -13,7 +13,7 @@ from sqlalchemy.orm import Session
 from .. import mail, mfa
 from ..config import settings
 from ..db import get_db
-from ..models import AuditLog, EmailToken, RecoveryCode, User, UserSession, now
+from ..models import AuditLog, EmailToken, IdentityCheck, LoginCode, RecoveryCode, User, UserSession, now
 from ..security import (COOKIE, DUMMY_HASH, current_user, hasher, start_session, throttle,
                         token_hash, verify)
 
@@ -85,6 +85,38 @@ def email_link(db: Session, tasks: BackgroundTasks, user: User, purpose: str):
                    f"{subject}:\n\n{link}\n\nIf you did not ask for this, ignore this email.")
 
 
+def email_codes_on() -> bool:
+    return settings.login_email_code and mail.configured()
+
+
+def send_login_code(db: Session, tasks: BackgroundTasks, user: User):
+    """Email a 6-digit code, at most once a minute. Caller holds the user row lock."""
+    found = db.get(LoginCode, user.id)
+    if found and found.sent_at > now() - timedelta(seconds=60) and found.expires_at > now():
+        return
+    throttle(f"code:{user.email}", limit=5, window=900)
+    code = f"{secrets.randbelow(1_000_000):06d}"
+    if not found:
+        found = LoginCode(user_id=user.id)
+        db.add(found)
+    found.code_hash, found.attempts = token_hash(f"{user.id}:{code}"), 0
+    found.sent_at, found.expires_at = now(), now() + timedelta(minutes=10)
+    tasks.add_task(mail.send, user.email, "Market Edge: your sign-in code",
+                   f"Your code is {code}. It lasts 10 minutes.\n\nNever share it. Market Edge will not ask "
+                   "for it by phone or chat. If you did not try to sign in, ignore this email.")
+
+
+def use_login_code(db: Session, user: User, code: str) -> bool:
+    found = db.get(LoginCode, user.id)
+    if not found or found.expires_at <= now() or found.attempts >= 5:
+        return False
+    if secrets.compare_digest(found.code_hash, token_hash(f"{user.id}:{code.strip()}")):
+        db.delete(found)
+        return True
+    found.attempts += 1
+    return False
+
+
 def require_mail():
     if not mail.configured():
         raise HTTPException(503, "Email is not configured on this server")
@@ -119,6 +151,11 @@ def register(body: Credentials, response: Response, tasks: BackgroundTasks,
     except IntegrityError:
         raise HTTPException(409, "That email is already registered")
     audit(db, user, "register")
+    if email_codes_on():
+        # No session until the emailed code proves the address.
+        send_login_code(db, tasks, user)
+        db.commit()
+        return {"email": user.email, "needs_code": True}
     if mail.configured():
         email_link(db, tasks, user, "verify")
     start_session(db, response, user, user_agent)
@@ -141,17 +178,27 @@ def login(body: Login, response: Response, tasks: BackgroundTasks, user_agent: s
         audit(db, user, "login_failed")
         db.commit()
         raise HTTPException(401, "Wrong email or password")
-    if user.totp_enabled:
+    by_email = not user.totp_enabled and email_codes_on()
+    if user.totp_enabled or by_email:
         if user.code_locked_until and user.code_locked_until > now():
             raise HTTPException(429, "Too many wrong two-step codes. Try again later.")
         if not body.code:
+            if by_email:
+                send_login_code(db, tasks, user)
+                db.commit()
+                return JSONResponse({"detail": "Enter the code we emailed you"}, 401, background=tasks)
             raise HTTPException(401, "Enter your two-step code")
-        if not mfa.use_second_factor(db, user, body.code):
+        passed = (use_login_code(db, user, body.code) if by_email
+                  else mfa.use_second_factor(db, user, body.code))
+        if not passed:
             code_failed(db, tasks, user)
             db.commit()
             # returned, not raised: a raised error would drop the background email
-            return JSONResponse({"detail": "Wrong or already used two-step code"}, 401, background=tasks)
+            detail = "Wrong or expired code" if by_email else "Wrong or already used two-step code"
+            return JSONResponse({"detail": detail}, 401, background=tasks)
         user.code_failures, user.code_locked_until = 0, None
+        if by_email:
+            user.email_verified_at = user.email_verified_at or now()
     audit(db, user, "login")
     start_session(db, response, user, user_agent)
     db.commit()
@@ -170,6 +217,7 @@ def logout(response: Response, me_session: str | None = Cookie(default=None), db
 def me(user: User = Depends(current_user)):
     return {"email": user.email, "email_verified": user.email_verified_at is not None,
             "two_step": user.totp_enabled, "email_configured": mail.configured(),
+            "email_codes": email_codes_on(), "is_admin": user.is_admin, "identity_enabled": settings.kyc_enabled,
             "two_step_available": len(settings.secret_key) >= 32}
 
 
@@ -234,8 +282,11 @@ def reset(body: Reset, db: Session = Depends(get_db)):
         # The address was never proven before now, so someone else may have created
         # this account. Remove any two-step login they set up.
         clear_two_step(db, user)
+        db.execute(delete(IdentityCheck).where(IdentityCheck.user_id == user.id))
+        user.is_admin = False
         user.email_verified_at = now()
     drop_tokens(db, user, "reset")
+    db.execute(delete(LoginCode).where(LoginCode.user_id == user.id))
     end_sessions(db, user)
     audit(db, user, "password_reset")
     db.commit()
