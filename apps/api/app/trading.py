@@ -9,9 +9,9 @@ from decimal import ROUND_HALF_UP, Decimal
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from . import simulator
+from . import futures, simulator
 from .config import settings
-from .models import (Instrument, LedgerEntry, LedgerTransaction, Order, PaperAccount,
+from .models import (FuturesPosition, Instrument, LedgerEntry, LedgerTransaction, Order, PaperAccount,
                      Position, Price, now)
 
 ZERO = Decimal("0")
@@ -60,7 +60,7 @@ def reservation(account: PaperAccount, order: Order, instrument: Instrument) -> 
 
 
 def reserved_cash(db: Session, account: PaperAccount, currency: str, exclude=None) -> Decimal:
-    total = ZERO
+    total = futures.held(db, account, currency)
     for order in open_orders(db, account.id):
         instrument = db.get(Instrument, order.instrument_id)
         if order.id != exclude and order.side == "buy" and instrument.currency == currency:
@@ -147,7 +147,8 @@ def try_fill(db: Session, account: PaperAccount, order: Order, price: Decimal):
             return reject(order, "Not enough holdings to sell (short selling is not supported)")
         cost = position.cost if order.quantity == position.quantity else money(
             position.cost * order.quantity / position.quantity)
-        if balances(db, account.id).get(currency, ZERO) + gross - fee < reserved_cash(db, account, currency):
+        # selling adds cash, so only block it if the fee is bigger than what it brings in
+        if gross < fee and balances(db, account.id).get(currency, ZERO) + gross - fee < reserved_cash(db, account, currency):
             return reject(order, f"Fee would leave too little {currency} for waiting orders")
         post(db, account.id, "trade", memo, currency,
              {"cash": gross - fee, "position": -cost, "fees": fee, "realised_pnl": cost - gross})
@@ -159,11 +160,17 @@ def try_fill(db: Session, account: PaperAccount, order: Order, price: Decimal):
     db.flush()
 
 
+MAX_OPEN_ORDERS = 50
+
+
 def place(db: Session, account: PaperAccount, instrument: Instrument, order: Order):
+    futures.check(db, account)  # settle expired or used-up futures before judging free cash
     price = price_for(db, account, instrument.id)
     order.status = "open"
     if settings.trading_suspended:
         reject(order, "Trading is suspended")
+    elif order.order_type != "market" and len(open_orders(db, account.id)) >= MAX_OPEN_ORDERS:
+        reject(order, f"At most {MAX_OPEN_ORDERS} orders can wait on one account")
     elif order.order_type == "market" and price is None:
         reject(order, f"Record a price from the last {settings.price_max_age_hours} hours first")
     elif order.side == "sell" and order.quantity > available_quantity(db, account.id, instrument.id):

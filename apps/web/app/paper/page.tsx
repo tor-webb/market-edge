@@ -27,7 +27,7 @@ export default function Paper() {
   const price = useApi<any>(instrumentId ? `/paper/prices/${instrumentId}` : null);
   const instrument = instruments.data?.find((i) => i.id === instrumentId);
   const simulated = accounts.data?.find((a) => a.id === accountId)?.price_source === "simulated";
-  const sim = useApi<{ price: string }>(simulated && instrumentId ? `/simulated/${instrumentId}?days=2` : null);
+  const sim = useApi<{ price: string }>(simulated && instrumentId ? `/simulated/${instrumentId}?count=2` : null);
 
   // Simulated prices move on their own; refreshing also lets waiting orders fill.
   useEffect(() => {
@@ -83,7 +83,7 @@ export default function Paper() {
   return (
     <>
       <Title sub="Practise with virtual money">Paper Trading</Title>
-      <div className="banner">SIMULATED. No real money or broker. Prices are either invented by a simulator or typed in by you, so results say nothing about real markets. No leverage or short selling.</div>
+      <div className="banner">SIMULATED. No real money or broker. Prices are either invented by a simulator or typed in by you, so results say nothing about real markets. No leverage or short selling here; practice futures have their own page.</div>
       {message.text && <p className={message.bad ? "error" : "up"} role="status">{message.text}</p>}
 
       <div className="grid">

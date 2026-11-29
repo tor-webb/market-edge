@@ -32,6 +32,14 @@ services:
       WEB_URL: ${WEB_URL:-http://localhost:3000}
     depends_on:
       db: { condition: service_healthy }
+  worker: # runs bots, waiting simulated orders and futures checks
+    build: ./apps/api
+    command: ["python", "-m", "app.worker"]
+    environment:
+      DATABASE_URL: postgresql+psycopg://me:${POSTGRES_PASSWORD:-me}@db:5432/marketedge
+      TRADING_SUSPENDED: ${TRADING_SUSPENDED:-false}
+    depends_on:
+      api: { condition: service_started }
   web:
     build: ./apps/web
     ports: ["127.0.0.1:3000:3000"]

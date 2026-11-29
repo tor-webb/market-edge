@@ -6,7 +6,7 @@ The simulated market never closes.
 """
 import hashlib
 import math
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timezone
 from decimal import Decimal
 
 DAY = 86400
@@ -32,17 +32,24 @@ def price(instrument_id, at: datetime) -> Decimal:
     return Decimal(f"{100 * math.exp(total):.4f}")
 
 
-def daily_candles(instrument_id, until: datetime, days: int) -> list[dict]:
-    today = until.astimezone(timezone.utc).replace(hour=0, minute=0, second=0, microsecond=0)
-    candles = []
-    for back in range(days - 1, -1, -1):
-        start = today - timedelta(days=back)
-        end = min(start + timedelta(days=1), until)  # today's candle stops at "now"
-        samples = [price(instrument_id, start + (end - start) * i / 48) for i in range(49)]
-        candles.append({
-            "time": start.date().isoformat(),
-            "open": float(samples[0]), "high": float(max(samples)),
-            "low": float(min(samples)), "close": float(samples[-1]),
-            "volume": int(50_000 + 45_000 * _random(instrument_id, "volume", start.date())),
-        })
-    return candles
+# Nothing shorter than 5 minutes: the simulator has no finer detail to show.
+INTERVALS = {"5m": 300, "15m": 900, "30m": 1800, "1h": 3600, "4h": 4 * 3600, "1d": DAY, "1w": 7 * DAY}
+MONDAY = 4 * DAY  # 1970-01-05, so weekly candles start on Mondays
+SAMPLES = 24
+
+
+def candles(instrument_id, until: datetime, count: int, interval: str = "1d") -> list[dict]:
+    """Oldest first. The last candle is still forming and stops at `until`."""
+    size, now = INTERVALS[interval], int(until.timestamp())
+    offset = MONDAY if interval == "1w" else 0
+    current = (now - offset) // size * size + offset
+    out = []
+    for back in range(count - 1, -1, -1):
+        start = current - back * size
+        end = min(start + size, now)
+        samples = [price(instrument_id, datetime.fromtimestamp(start + (end - start) * i / SAMPLES, timezone.utc))
+                   for i in range(SAMPLES + 1)]
+        out.append({"time": start, "open": float(samples[0]), "high": float(max(samples)),
+                    "low": float(min(samples)), "close": float(samples[-1]),
+                    "volume": int(50_000 + 45_000 * _random(instrument_id, "volume", interval, start))})
+    return out

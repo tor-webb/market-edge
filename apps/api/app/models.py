@@ -2,7 +2,7 @@ import uuid
 from datetime import datetime, timezone
 from decimal import Decimal
 
-from sqlalchemy import DateTime, ForeignKey, Numeric, String, UniqueConstraint, func
+from sqlalchemy import JSON, DateTime, ForeignKey, Numeric, String, UniqueConstraint, func
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 Money = Numeric(30, 10)
@@ -191,3 +191,48 @@ class Order(Base):
     note: Mapped[str] = mapped_column(String(500), default="")  # trading journal
     created_at: Mapped[datetime] = mapped_column(default=now)
     filled_at: Mapped[datetime | None]
+
+
+class FuturesPosition(Base):
+    """A practice futures position. signed_contracts is negative for a short."""
+    __tablename__ = "futures_positions"
+    id: Mapped[uuid.UUID] = pk()
+    account_id: Mapped[uuid.UUID] = fk("paper_accounts.id")
+    contract: Mapped[str] = mapped_column(String(10))
+    expiry: Mapped[datetime]
+    idempotency_key: Mapped[str] = mapped_column(String(64))
+    signed_contracts: Mapped[int]
+    entry_price: Mapped[Decimal]
+    margin: Mapped[Decimal]
+    status: Mapped[str] = mapped_column(String(12), default="open", index=True)  # open|closed|liquidated|expired
+    exit_price: Mapped[Decimal | None]
+    pnl: Mapped[Decimal | None]
+    opened_at: Mapped[datetime] = mapped_column(default=now)
+    closed_at: Mapped[datetime | None]
+    __table_args__ = (UniqueConstraint("account_id", "idempotency_key"),)
+
+
+class Bot(Base):
+    __tablename__ = "bots"
+    id: Mapped[uuid.UUID] = pk()
+    account_id: Mapped[uuid.UUID] = fk("paper_accounts.id")
+    instrument_id: Mapped[uuid.UUID] = fk("instruments.id")
+    name: Mapped[str] = mapped_column(String(60))
+    strategy: Mapped[dict] = mapped_column(JSON)
+    running: Mapped[bool] = mapped_column(default=False, index=True)
+    holding: Mapped[Decimal] = mapped_column(default=Decimal("0"))  # bought by this bot
+    entry_price: Mapped[Decimal | None]
+    last_candle: Mapped[int] = mapped_column(default=0)  # start time of the last candle acted on
+    day: Mapped[str] = mapped_column(String(10), default="")
+    day_pnl: Mapped[Decimal] = mapped_column(default=Decimal("0"))
+    day_trades: Mapped[int] = mapped_column(default=0)
+    checked_at: Mapped[datetime | None]  # set by the worker, so a stopped worker is visible
+    created_at: Mapped[datetime] = mapped_column(default=now)
+
+
+class BotLog(Base):
+    __tablename__ = "bot_logs"
+    id: Mapped[uuid.UUID] = pk()
+    bot_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("bots.id", ondelete="CASCADE"), index=True)
+    message: Mapped[str] = mapped_column(String(300))
+    created_at: Mapped[datetime] = mapped_column(default=now)

@@ -25,7 +25,7 @@ def sim_account(client):
 def test_simulator_is_repeatable_and_consistent(client):
     at = now()
     assert simulator.price("x", at) == simulator.price("x", at) != simulator.price("y", at)
-    candles = simulator.daily_candles("x", at, 30)
+    candles = simulator.candles("x", at, 30)
     assert len(candles) == 30
     assert all(c["low"] <= min(c["open"], c["close"]) and c["high"] >= max(c["open"], c["close"]) for c in candles)
     assert candles[-1]["close"] == float(simulator.price("x", at))
@@ -36,7 +36,7 @@ def test_simulator_is_repeatable_and_consistent(client):
 
 def test_simulated_series_is_labelled(client):
     instrument = client.get("/api/v1/instruments", params={"q": "SCOM"}).json()[0]["id"]
-    body = client.get(f"/api/v1/simulated/{instrument}", params={"days": 5}).json()
+    body = client.get(f"/api/v1/simulated/{instrument}", params={"count": 5}).json()
     assert body["simulated"] is True and len(body["candles"]) == 5
 
 

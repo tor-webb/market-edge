@@ -1,11 +1,11 @@
 from datetime import timedelta
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from .. import simulator
+from .. import indicators, simulator
 from ..db import get_db
 from ..models import Instrument, User, now
 from ..security import current_user
@@ -32,10 +32,19 @@ def overview(user: User = Depends(current_user), db: Session = Depends(get_db)):
 
 
 @router.get("/{instrument_id}")
-def series(instrument_id: UUID, days: int = Query(default=180, ge=2, le=365),
+def series(instrument_id: UUID, count: int = Query(default=180, ge=2, le=500),
+           interval: str = Query(default="1d", pattern="^(5m|15m|30m|1h|4h|1d|1w)$"),
+           show: str = Query(default="", max_length=200),
            user: User = Depends(current_user), db: Session = Depends(get_db)):
+    """Candles plus any requested indicators (comma separated names)."""
     instrument = visible_instrument(db, user, instrument_id)
+    names = [n for n in show.split(",") if n]
+    if any(n not in indicators.PERIODS for n in names):
+        raise HTTPException(422, "Unknown indicator")
     at = now()
-    return {"simulated": True, "instrument": instrument_out(instrument),
+    warm = 150 if names else 0  # extra history so indicators are settled where they are shown
+    candles = simulator.candles(instrument.id, at, count + warm, interval)
+    values = {n: indicators.series(n, candles)[-count:] for n in names}
+    return {"simulated": True, "instrument": instrument_out(instrument), "interval": interval,
             "price": str(simulator.price(instrument.id, at)), "at": at,
-            "candles": simulator.daily_candles(instrument.id, at, days)}
+            "candles": candles[-count:], "indicators": values}

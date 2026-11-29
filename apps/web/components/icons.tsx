@@ -5,6 +5,8 @@ const PATHS: Record<string, string> = {
   star: "M12 4l2.4 5 5.6.8-4 3.9 1 5.5-5-2.7-5 2.7 1-5.5-4-3.9 5.6-.8z",
   chart: "M7 4v3M7 17v3M5 7h4v10H5zM17 2v4M17 14v5M15 6h4v8h-4z",
   trade: "M4 8h14l-4-4M20 16H6l4 4",
+  futures: "M5 5h14v15H5zM5 10h14M9 3v4M15 3v4M9 15l2 2 4-4",
+  bots: "M5 9h14v11H5zM12 5v4M12 4h.01M9 14h.01M15 14h.01M2 13v4M22 13v4",
   research: "M5 3h10l4 4v14H5zM8 12h8M8 16h8M8 8h4",
   news: "M4 5h13v14H4zM17 9h3v8a2 2 0 01-3 2M7 9h7M7 13h7M7 16h4",
   academy: "M2 9l10-5 10 5-10 5zM6 11v5c3 3 9 3 12 0v-5",

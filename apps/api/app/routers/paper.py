@@ -7,7 +7,7 @@ from pydantic import BaseModel, Field, model_validator
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from .. import simulator, trading
+from .. import futures, simulator, trading
 from ..db import get_db
 from ..models import (AuditLog, Instrument, LedgerTransaction, Order, PaperAccount, Position,
                       Price, User, now)
@@ -49,6 +49,9 @@ def accounts(user: User = Depends(current_user), db: Session = Depends(get_db)):
 
 @router.post("/accounts", status_code=201)
 def create_account(body: NewAccount, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    db.execute(select(User.id).where(User.id == user.id).with_for_update(key_share=True))
+    if len(db.scalars(select(PaperAccount.id).where(PaperAccount.user_id == user.id)).all()) >= 10:
+        raise HTTPException(409, "You can have at most 10 paper accounts")
     account = PaperAccount(user_id=user.id, **body.model_dump())
     db.add(account)
     db.commit()
@@ -73,6 +76,7 @@ def add_funds(account_id: UUID, body: Funding, user: User = Depends(current_user
 @router.get("/accounts/{account_id}")
 def summary(account_id: UUID, user: User = Depends(current_user), db: Session = Depends(get_db)):
     account = own_account(db, user, account_id)
+    futures.check(db, account)
     trading.run_simulated(db, account)
     cash = [{"currency": c, "total": text(v),
              "reserved": text(trading.reserved_cash(db, account, c)),

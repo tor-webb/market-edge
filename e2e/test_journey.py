@@ -109,8 +109,45 @@ def test_journey():
         page.get_by_role("link", name="See chart").click()
         expect(page.get_by_text("SIMULATED DATA")).to_be_visible()
         expect(page.get_by_test_id("chart").locator("canvas").first).to_be_visible()
-        page.wait_for_timeout(500)
+        for name in ["Bollinger bands", "Ichimoku", "Parabolic SAR", "RSI 14", "MACD"]:
+            page.get_by_label(name).check()
+        page.locator("select[name=interval]").select_option("1h")
+        expect(page.get_by_test_id("chart").locator("canvas").first).to_be_visible()
+        page.wait_for_timeout(1500)
         shot("chart")
+
+        page.goto(f"{BASE}/paper")
+        page.get_by_label("Active account").select_option(label="Simulator (simulated prices)")
+        page.get_by_label("Currency").fill("USD")
+        page.get_by_label("Virtual amount").fill("100000")
+        button("Add funds").click()
+        expect(page.get_by_role("status")).to_contain_text("funds added")
+
+        page.goto(f"{BASE}/futures")
+        page.get_by_label("Paper account").select_option(label="Simulator")
+        page.get_by_label("Contracts").fill("2")
+        button("Sell (short)").click()
+        expect(page.get_by_role("status")).to_contain_text("Opened short 2 GOLD")
+        shot("futures")
+        button("Close").click()
+        expect(page.get_by_role("status")).to_contain_text("Closed with")
+
+        page.goto(f"{BASE}/bots")
+        page.get_by_label("Paper account").select_option(label="Simulator")
+        button("Run backtest").click()
+        expect(page.get_by_role("heading", name="Backtest result (simulated prices)")).to_be_visible()
+        shot("backtest")
+        button("Save bot").click()
+        expect(page.get_by_role("status")).to_contain_text("Bot saved")
+        button("Start").click()
+        expect(page.get_by_text("RUNNING")).to_be_visible()
+        subprocess.run([sys.executable, "-c", "from app import worker; worker.run_once()"], cwd=API_DIR, check=True)
+        page.reload()
+        page.get_by_label("Paper account").select_option(label="Simulator")
+        expect(page.get_by_text("Last checked: never")).to_have_count(0)
+        shot("bots")
+        button("Stop all my bots").click()
+        expect(page.get_by_role("status")).to_contain_text("Stopped 1")
 
         page.goto(f"{BASE}/assistant")
         expect(page.get_by_text("not configured")).to_be_visible()
@@ -183,7 +220,7 @@ def test_journey():
         expect(applicant.get_by_role("heading", name="Verified")).to_be_visible()
 
         page.set_viewport_size({"width": 390, "height": 844})
-        for path in ["/", "/dashboard", "/markets", "/instruments", "/paper", "/charts", "/assistant", "/academy", "/account", "/identity", "/admin", "/login"]:
+        for path in ["/", "/dashboard", "/markets", "/instruments", "/paper", "/futures", "/bots", "/charts", "/assistant", "/academy", "/account", "/identity", "/admin", "/login"]:
             page.goto(BASE + path)
             page.wait_for_load_state("networkidle")
             assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth"), path

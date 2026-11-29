@@ -18,7 +18,10 @@
 - Commission and slippage settings, duplicate-order protection, cash and holding reservation, trading kill switch
 - Dashboard, Academy starter lessons, light and dark themes, phone layout
 
-- Simulated prices (invented) with daily candlestick, volume and 20-day average charts
+- Simulated prices (invented); candles of 5m, 15m, 30m, 1h, 4h, 1d and 1w
+- Indicators: SMA, EMA, WMA, VWAP, RSI, MACD, Bollinger bands, ATR, ADX, Stochastic, CCI, OBV, rate of change, Parabolic SAR, Ichimoku, volume average
+- Practice futures (long and short, margin, forced close, expiry)
+- Rule-based trading bots and backtests, with a background worker
 - Paper accounts choose simulated or typed prices at creation
 - AI assistant (Claude API), off until `ANTHROPIC_API_KEY` is set; daily caps per user and in total
 
@@ -43,7 +46,27 @@
 ## Simulator
 
 - Prices are invented from the instrument and the time. They start near 100 and are unrelated to real prices, correlations, market hours or liquidity. The series is computable from the code, so it must never be used for competitions or anything of value.
-- Waiting orders are checked only when placed or when the paper page is loaded or refreshed. Moves in between are missed.
+- Waiting orders are checked when placed, when the paper page is loaded, and about every 30 seconds by the worker. Moves in between are missed.
+- There is no 1-minute candle: the simulator has no detail finer than 5 minutes.
+
+## Indicators
+
+- Compared once against the `ta` Python library on generated candles (not a project dependency). All matched except Parabolic SAR, which differed on 65 of 900 candles: here the stop is limited to the last two candles' range before testing for a reversal, `ta` tests first. This is believed to be the original Wilder rule but was not checked against a second library.
+- Ichimoku shows each span where it applies to a candle. The cloud shading, forward projection and lagging line are not drawn.
+- Charts use default lengths. Bot rules can change them.
+
+## Practice futures
+
+- Five made-up contracts (gold, silver, bitcoin, euro/dollar, a US index fund), in USD, on simulated accounts only. The futures price equals the simulated spot price.
+- 10% initial and 5% maintenance margin, month-end expiry, market orders only, at most 20 open per account. No daily settlement, funding or order book.
+- Forced closes and expiry are checked by the worker, when the futures or paper page loads, and before any new order. A fast move can lose more than the margin and leave cash negative.
+
+## Bots and backtests
+
+- Long only, one buy rule and one sell rule, optional stop loss, take profit, buys per day and daily realised loss limit. At most 10 per user. Simulated accounts only; there is no path to real money.
+- Bot orders pass the same checks as manual ones. Stop, stop-all and `TRADING_SUSPENDED` halt them; a bot that hits an error is stopped. Stopping does not sell. While trading is suspended, stop losses do not run.
+- The worker judges rules once per finished candle and stop/target about every 30 seconds. If it is down, nothing runs.
+- Backtests use one instrument and up to 1000 candles. Fills are at the next open (live bots fill when the worker next runs), stop is assumed before target, and there is no liquidity, partial fill or out-of-sample testing. Results on invented prices say nothing about real markets.
 
 ## AI assistant
 
@@ -54,17 +77,18 @@
 
 - Fills use the account's price source. A typed price is usable for 24 hours.
 - A waiting order is checked when it is placed and when a new price is recorded. Orders are good till cancelled.
-- Long only and fully funded. Forex is a purchase of base-currency units, not a margin contract. Commodities have no futures expiry or contract size.
+- Spot orders are long only and fully funded. At most 50 waiting orders per account and 10 accounts per user. Forex is a purchase of base-currency units, not a margin contract. Commodities have no futures expiry or contract size.
 - No conversion between currencies. Bonds are per 100 face, without accrued interest or coupons.
 - No market hours or holiday checks.
 
 ## Not built yet
 
 - Passkeys, login notifications, staff roles beyond one admin flag, full admin portal
-- Real quotes, market data adapters, intraday and advanced charts, screener, company research, news, calendar, IPO centre
+- Real quotes, market data adapters, chart drawing tools, screener, company research, news, calendar, IPO centre
 - Portfolio analytics, corporate actions, wallets, payments, currency conversion
-- Backtesting, strategies, alerts, public API keys, WebSockets, mobile apps
-- Redis and background workers (nothing needs them yet), production deployment, backups
+- Alerts, multi-condition strategies, parameter optimisation, public API keys, WebSockets, mobile apps
+- Broker connections, so no real-money or real-futures trading and no real-money automation
+- Redis, worker monitoring (only a "last checked" time per bot), production deployment, backups
 
 ## Needs outside agreements
 
@@ -83,7 +107,8 @@
 - Exchange details are reference entries and have not been checked against each exchange. Codes are internal, not MICs.
 - The seeded instrument list is a small starter set.
 - Sign-in code had one automated review by a separate AI agent (27 November 2026). The fixes for its findings are covered by tests but were not re-reviewed. Sign-in codes and identity upload had the same kind of single review on 29 November 2026. No professional security audit. Not ready to be exposed to the public.
-- The Docker setup has not been run.
+- Futures and bot code had one automated review by a separate AI agent (29 November 2026). Its nine findings were addressed and have tests (the kill switch now also blocks manual futures closes), but the fixes were not re-reviewed. The speed finding was addressed with caps only and not load-tested; the worker handles accounts one at a time.
+- The Docker setup, including the worker service, has not been run.
 
 ## Next
 

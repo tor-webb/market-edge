@@ -16,7 +16,9 @@ Without Docker (Python 3.13, Node 22, PostgreSQL 16 with database `marketedge` o
 
     cd apps/api && pip install -r requirements.txt && alembic upgrade head && python -m app.seed
     COOKIE_SECURE=false uvicorn app.main:app --port 8000
-    # second terminal
+    # second terminal: the worker. Without it bots, stop losses and waiting orders are not checked
+    cd apps/api && python -m app.worker
+    # third terminal
     cd apps/web && npm ci && npm run dev
 
 API documentation: http://localhost:8000/api/v1/docs. Write requests need the header `X-Requested-With: market-edge`.
