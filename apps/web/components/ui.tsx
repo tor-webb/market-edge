@@ -9,6 +9,7 @@ const GROUPS: [string, [string, string, string][]][] = [
   ["Markets", [["/dashboard", "Dashboard", "dashboard"], ["/markets", "Global Markets", "markets"],
     ["/instruments", "Instruments", "search"], ["/watchlist", "Watchlist", "star"], ["/charts", "Charts", "chart"]]],
   ["Practise", [["/paper", "Paper Trading", "trade"], ["/futures", "Futures", "futures"], ["/bots", "Bots", "bots"], ["/assistant", "Assistant", "assistant"], ["/academy", "Academy", "academy"]]],
+  ["Demo wallet", [["/wallet", "Wallet", "wallet"], ["/launchpad", "Launch tokens", "launch"], ["/staking", "Staking", "stake"]]],
   ["Intelligence", [["/research", "Research", "research"], ["/news", "News", "news"]]],
   ["You", [["/account", "Account", "account"], ["/identity", "Verify identity", "identity"]]],
 ];

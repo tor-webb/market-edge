@@ -1,6 +1,6 @@
 # Market Edge
 
-African and global markets platform. **Current stage: paper trading only.** No live market data, broker or payments are connected; simulated prices are invented.
+African and global markets platform. **Current stage: paper trading and demo wallets only.** No live market data, broker or payments are connected; simulated prices are invented.
 
 ## Run it
 

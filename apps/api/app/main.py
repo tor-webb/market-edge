@@ -5,7 +5,7 @@ from sqlalchemy.orm import Session
 
 from .config import settings
 from .db import get_db
-from .routers import assistant, auth, automation, identity, markets, paper, simulated
+from .routers import assistant, auth, automation, identity, markets, paper, simulated, wallet
 
 app = FastAPI(title="Market Edge API", version="0.1.0",
               docs_url="/api/v1/docs", openapi_url="/api/v1/openapi.json")
@@ -25,7 +25,7 @@ async def csrf_guard(request: Request, call_next):
     return await call_next(request)
 
 
-for r in (auth.router, markets.router, paper.router, simulated.router, assistant.router, identity.router, automation.router):
+for r in (auth.router, markets.router, paper.router, simulated.router, assistant.router, identity.router, automation.router, wallet.router):
     app.include_router(r, prefix="/api/v1")
 
 

@@ -7,7 +7,7 @@ from pydantic import BaseModel, Field, model_validator
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from .. import futures, simulator, trading
+from .. import futures, simulator, trading, wallet
 from ..db import get_db
 from ..models import (AuditLog, Instrument, LedgerTransaction, Order, PaperAccount, Position,
                       Price, User, now)
@@ -41,6 +41,7 @@ class NewAccount(BaseModel):
 
 @router.get("/accounts")
 def accounts(user: User = Depends(current_user), db: Session = Depends(get_db)):
+    wallet.ensure_demo(db, user.id)
     found = db.scalars(select(PaperAccount).where(PaperAccount.user_id == user.id)
                        .order_by(PaperAccount.created_at))
     return [{"id": a.id, "name": a.name, "commission_rate": text(a.commission_rate),
@@ -49,9 +50,10 @@ def accounts(user: User = Depends(current_user), db: Session = Depends(get_db)):
 
 @router.post("/accounts", status_code=201)
 def create_account(body: NewAccount, user: User = Depends(current_user), db: Session = Depends(get_db)):
-    db.execute(select(User.id).where(User.id == user.id).with_for_update(key_share=True))
-    if len(db.scalars(select(PaperAccount.id).where(PaperAccount.user_id == user.id)).all()) >= 10:
-        raise HTTPException(409, "You can have at most 10 paper accounts")
+    wallet.ensure_demo(db, user.id)
+    wallet.lock_user(db, user.id)
+    if len(db.scalars(select(PaperAccount.id).where(PaperAccount.user_id == user.id)).all()) >= wallet.MAX_ACCOUNTS:
+        raise HTTPException(409, f"You can have at most {wallet.MAX_ACCOUNTS} paper accounts")
     account = PaperAccount(user_id=user.id, **body.model_dump())
     db.add(account)
     db.commit()

@@ -151,7 +151,7 @@ class LedgerEntry(Base):
     id: Mapped[uuid.UUID] = pk()
     transaction_id: Mapped[uuid.UUID] = fk("ledger_transactions.id")
     ledger_account: Mapped[str] = mapped_column(String(20))
-    currency: Mapped[str] = mapped_column(String(3))
+    currency: Mapped[str] = mapped_column(String(8))  # or a demo token symbol
     amount: Mapped[Decimal]  # signed; each transaction sums to zero per currency
 
 
@@ -236,3 +236,43 @@ class BotLog(Base):
     bot_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("bots.id", ondelete="CASCADE"), index=True)
     message: Mapped[str] = mapped_column(String(300))
     created_at: Mapped[datetime] = mapped_column(default=now)
+
+
+class Token(Base):
+    """A demo token made by a user. It exists only in this database and has no price."""
+    __tablename__ = "tokens"
+    id: Mapped[uuid.UUID] = pk()
+    symbol: Mapped[str] = mapped_column(String(8), unique=True)
+    name: Mapped[str] = mapped_column(String(40))
+    supply: Mapped[Decimal]
+    staking_rate: Mapped[Decimal]  # per year, as a fraction
+    creator_id: Mapped[uuid.UUID] = fk("users.id")
+    created_at: Mapped[datetime] = mapped_column(default=now)
+
+
+class Transfer(Base):
+    __tablename__ = "transfers"
+    id: Mapped[uuid.UUID] = pk()
+    from_account_id: Mapped[uuid.UUID] = fk("paper_accounts.id")
+    to_account_id: Mapped[uuid.UUID] = fk("paper_accounts.id")
+    asset: Mapped[str] = mapped_column(String(8))
+    amount: Mapped[Decimal]
+    note: Mapped[str] = mapped_column(String(100), default="")
+    idempotency_key: Mapped[str] = mapped_column(String(64))
+    created_at: Mapped[datetime] = mapped_column(default=now)
+    __table_args__ = (UniqueConstraint("from_account_id", "idempotency_key"),)
+
+
+class Stake(Base):
+    __tablename__ = "stakes"
+    id: Mapped[uuid.UUID] = pk()
+    account_id: Mapped[uuid.UUID] = fk("paper_accounts.id")
+    asset: Mapped[str] = mapped_column(String(8))
+    amount: Mapped[Decimal]
+    rate: Mapped[Decimal]  # per year, fixed when staked
+    idempotency_key: Mapped[str] = mapped_column(String(64))
+    status: Mapped[str] = mapped_column(String(10), default="open")
+    reward: Mapped[Decimal | None]
+    created_at: Mapped[datetime] = mapped_column(default=now)
+    closed_at: Mapped[datetime | None]
+    __table_args__ = (UniqueConstraint("account_id", "idempotency_key"),)

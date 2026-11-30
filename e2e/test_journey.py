@@ -149,6 +149,37 @@ def test_journey():
         button("Stop all my bots").click()
         expect(page.get_by_role("status")).to_contain_text("Stopped 1")
 
+        # demo wallet: send to another wallet, launch a token, stake
+        page.on("dialog", lambda d: d.accept())
+        page.goto(f"{BASE}/wallet")
+        page.locator("main select").first.select_option(label="Practice")
+        address = page.get_by_test_id("address").inner_text()
+        page.locator("main select").first.select_option(label="Demo")
+        expect(page.get_by_role("cell", name="10,000").first).to_be_visible()
+        page.get_by_label("To wallet address").fill(address)
+        page.get_by_label("Amount").fill("250")
+        button("Send").click()
+        expect(page.get_by_role("status")).to_contain_text("Sent 250 USD")
+        shot("wallet")
+
+        page.goto(f"{BASE}/launchpad")
+        token = "E" + uuid.uuid4().hex[:6].upper()
+        page.get_by_label("Symbol (4 to 8)").fill(token)
+        page.get_by_label("Token name").fill("Journey token")
+        page.get_by_label("Total supply").fill("1000000")
+        page.get_by_label("Staking reward % a year").fill("12")
+        button("Launch demo token").click()
+        expect(page.get_by_role("status")).to_contain_text("launched")
+        shot("launchpad")
+
+        page.goto(f"{BASE}/staking")
+        page.get_by_label("Amount to stake").fill("1000")
+        button("Stake").click()
+        expect(page.get_by_role("status")).to_contain_text("Staked 1000")
+        shot("staking")
+        button("Unstake").click()
+        expect(page.get_by_role("status")).to_contain_text("Unstaked")
+
         page.goto(f"{BASE}/assistant")
         expect(page.get_by_text("not configured")).to_be_visible()
 
@@ -220,7 +251,7 @@ def test_journey():
         expect(applicant.get_by_role("heading", name="Verified")).to_be_visible()
 
         page.set_viewport_size({"width": 390, "height": 844})
-        for path in ["/", "/dashboard", "/markets", "/instruments", "/paper", "/futures", "/bots", "/charts", "/assistant", "/academy", "/account", "/identity", "/admin", "/login"]:
+        for path in ["/", "/dashboard", "/markets", "/instruments", "/paper", "/wallet", "/launchpad", "/staking", "/futures", "/bots", "/charts", "/assistant", "/academy", "/account", "/identity", "/admin", "/login"]:
             page.goto(BASE + path)
             page.wait_for_load_state("networkidle")
             assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth"), path

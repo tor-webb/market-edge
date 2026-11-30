@@ -326,6 +326,6 @@ def test_limits_and_suspension(client, price, monkeypatch):
 
 
 def test_account_limit(client):
-    for _ in range(10):
+    for _ in range(9):  # the demo wallet is the first
         assert client.post(f"{API}/paper/accounts", json={"name": "a"}).status_code == 201
     assert client.post(f"{API}/paper/accounts", json={"name": "a"}).status_code == 409

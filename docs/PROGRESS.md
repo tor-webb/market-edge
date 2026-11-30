@@ -22,6 +22,7 @@
 - Indicators: SMA, EMA, WMA, VWAP, RSI, MACD, Bollinger bands, ATR, ADX, Stochastic, CCI, OBV, rate of change, Parabolic SAR, Ichimoku, volume average
 - Practice futures (long and short, margin, forced close, expiry)
 - Rule-based trading bots and backtests, with a background worker
+- Demo wallet with 10,000 virtual USD, transfers between wallets, demo token launches and demo staking
 - Paper accounts choose simulated or typed prices at creation
 - AI assistant (Claude API), off until `ANTHROPIC_API_KEY` is set; daily caps per user and in total
 
@@ -67,6 +68,17 @@
 - Bot orders pass the same checks as manual ones. Stop, stop-all and `TRADING_SUSPENDED` halt them; a bot that hits an error is stopped. Stopping does not sell. While trading is suspended, stop losses do not run.
 - The worker judges rules once per finished candle and stop/target about every 30 seconds. If it is down, nothing runs.
 - Backtests use one instrument and up to 1000 candles. Fills are at the next open (live bots fill when the worker next runs), stop is assumed before target, and there is no liquidity, partial fill or out-of-sample testing. Results on invented prices say nothing about real markets.
+
+## Demo wallets, tokens and staking
+
+- A wallet is a paper account. A user with none gets one called Demo with 10,000 virtual USD the first time accounts are loaded. Virtual funds can still be added by hand.
+- Centralised: balances are rows in this database. Nothing is on a blockchain and nothing here is decentralised. A decentralised version would need smart contracts, user-held keys and an independent audit.
+- Transfers move cash balances and demo tokens to any wallet by address. Trading holdings cannot be sent. Transfers cannot be reversed.
+- Tokens: 5 per user, fixed launch supply, no price and no market. Anyone signed in can see token names and symbols; names are not moderated.
+- Staking: USD earns an invented 5% a year, a token earns the rate set at launch (0 to 20%). Simple interest, credited on unstake, which adds new units.
+- Real mode does not exist. In Kenya the Virtual Asset Service Providers Act, 2025 and 2026 Regulations make wallet provision, exchange, token issuance platforms and related activities licensable (CBK or CMA). Get legal advice before offering any of them; staking's treatment was not established.
+- Anyone who knows a wallet address can send it tokens and a 100-character note, so notes could be used for scam messages. There is no blocking or reporting.
+- This code has not had an independent review (one was started and stopped by a usage limit); it was checked by its author and tests only.
 
 ## AI assistant
 
