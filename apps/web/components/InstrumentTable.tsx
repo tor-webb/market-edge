@@ -7,14 +7,14 @@ export default function InstrumentTable({ items, watched, onChange }:
   return (
     <div className="scroll">
       <table>
-        <thead><tr><th>Symbol</th><th>Name</th><th>Class</th><th>Exchange</th><th>Currency</th><th></th></tr></thead>
+        <thead><tr><th>Symbol</th><th className="hide-sm">Name</th><th className="hide-sm">Class</th><th className="hide-sm">Exchange</th><th className="hide-sm">Currency</th><th></th></tr></thead>
         <tbody>
           {items.map((i) => (
             <tr key={i.id}>
-              <td><b>{i.symbol}</b></td>
-              <td>{i.name}{i.custom && <span className="tag">added by you</span>}</td>
-              <td>{i.asset_class}</td><td>{i.exchange_code ?? "—"}</td><td>{i.currency}</td>
-              <td className="actions">
+              <td><b>{i.symbol}</b><span className="show-sm muted">{i.name}</span></td>
+              <td className="hide-sm">{i.name}{i.custom && <span className="tag">added by you</span>}</td>
+              <td className="hide-sm">{i.asset_class}</td><td className="hide-sm">{i.exchange_code ?? "—"}</td><td className="hide-sm">{i.currency}</td>
+              <td className="actions" style={{ whiteSpace: "normal" }}>
                 <button className="ghost" onClick={async () => {
                   await api(`/watchlist/${i.id}`, watched.has(i.id) ? "DELETE" : "PUT"); onChange();
                 }}>{watched.has(i.id) ? "Unwatch" : "Watch"}</button>

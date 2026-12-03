@@ -203,7 +203,7 @@ def test_journey():
         expect(page.get_by_role("link", name="Nairobi Securities Exchange")).to_be_visible()
         shot("markets")
         page.get_by_role("link", name="Nairobi Securities Exchange").click()
-        expect(page.get_by_text("Safaricom")).to_be_visible()
+        expect(page.get_by_role("cell", name="Safaricom")).to_be_visible()
 
         # two-step login, using the app's own code generator as the "phone"
         page.goto(f"{BASE}/account")
