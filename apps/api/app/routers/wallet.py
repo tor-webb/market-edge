@@ -19,7 +19,7 @@ router = APIRouter(prefix="/wallet", tags=["demo wallets, tokens and staking"])
 MAX_TOKENS = 5
 MAX_STAKES = 20
 # Symbols that could be mistaken for real money or well known coins
-RESERVED = {"USDT", "USDC", "BUSD", "TUSD", "EURC", "DOGE", "SHIB", "AVAX", "LINK", "PEPE", "TRON",
+RESERVED = {"MEDGE", "USDT", "USDC", "BUSD", "TUSD", "EURC", "DOGE", "SHIB", "AVAX", "LINK", "PEPE", "TRON",
             "MATIC", "ATOM", "WBTC", "WETH", "STETH", "CASH", "USD0", "PYUSD", "FDUSD"}
 
 
@@ -35,7 +35,14 @@ def not_suspended():
 def token_dict(token: Token, user: User):
     return {"symbol": token.symbol, "name": token.name, "supply": text(token.supply),
             "staking_rate": text(token.staking_rate), "mine": token.creator_id == user.id,
+            "platform": token.creator_id is None,
             "created_at": token.created_at}
+
+
+@router.get("/mode")
+def mode(user: User = Depends(current_user)):
+    return {"demo": True, "real_enabled": settings.real_mode_enabled and False,  # no real provider exists in this code
+            "demo_start_usd": str(wallet.STARTING_USD)}
 
 
 @router.get("/tokens")

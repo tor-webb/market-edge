@@ -70,7 +70,7 @@ export default function WalletPage() {
       <SimAccount any label="Wallet">{(id) => <Wallet account={id} />}</SimAccount>
       <p className="muted">You can open up to 10 wallets: create another account on the Paper Trading page.</p>
       <Panel title="Real money mode">
-        <p>Not available. Market Edge cannot accept, hold or send real money or real crypto assets. Before it could, it would need at least:</p>
+        <p>Not available. <a href="/real">See what it needs.</a> Market Edge cannot accept, hold or send real money or real crypto assets. Before it could, it would need at least:</p>
         <ul>
           <li>a licence for each activity (in Kenya, under the Virtual Asset Service Providers Act, 2025)</li>
           <li>a licensed custody and wallet arrangement, and payment partners for deposits and withdrawals</li>

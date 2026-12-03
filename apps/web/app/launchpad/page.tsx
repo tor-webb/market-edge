@@ -38,8 +38,8 @@ function Launch({ account }: { account: string }) {
           <div className="scroll"><table>
             <thead><tr><th>Symbol</th><th>Name</th><th className="num">Launch supply</th><th className="num">Staking a year</th><th></th></tr></thead>
             <tbody>{list.data?.tokens.map((t) => <tr key={t.symbol}><td><b>{t.symbol}</b></td><td>{t.name}</td>
-              <td className="num">{money(t.supply)}</td><td className="num">{Number(t.staking_rate) ? `${money(Number(t.staking_rate) * 100)}%` : "None"}</td>
-              <td>{t.mine && <span className="tag">Yours</span>}</td></tr>)}</tbody>
+              <td className="num">{t.platform ? "Granted" : money(t.supply)}</td><td className="num">{Number(t.staking_rate) ? `${money(Number(t.staking_rate) * 100)}%` : "None"}</td>
+              <td>{t.mine && <span className="tag">Yours</span>}{t.platform && <span className="tag">Platform</span>}</td></tr>)}</tbody>
           </table></div>
         </State>
       </Panel>

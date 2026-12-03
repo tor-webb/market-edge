@@ -168,4 +168,13 @@ def test_received_token_shows_its_staking_rate():
     launch(a, first, mine, percent="7.5")
     send(a, first, look(b, other)["address"], "10", asset=mine)
     rates = {x["asset"]: D(x["staking_rate"]) for x in look(b, other)["assets"]}
-    assert rates == {mine: D("0.075"), "USD": D("0.05")}
+    assert rates == {mine: D("0.075"), "USD": D("0.05"), "MEDGE": D("0.08")}
+
+
+def test_platform_token_and_mode():
+    a, first = person()
+    assert held(a, first, "MEDGE") == D("100")
+    assert launch(a, first, "MEDGE").status_code == 409
+    assert a.get(f"{API}/wallet/mode").json()["real_enabled"] is False
+    assert any(t["platform"] for t in a.get(f"{API}/wallet/tokens").json()["tokens"])
+    assert balanced()

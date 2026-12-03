@@ -4,7 +4,7 @@ from decimal import Decimal
 from sqlalchemy import select
 
 from .db import SessionLocal
-from .models import Exchange, Instrument
+from .models import Exchange, Instrument, Token
 
 # code (internal, not a MIC), name, country, region, currency, timezone
 EXCHANGES = [
@@ -79,6 +79,9 @@ def seed():
                                                        Instrument.owner_id.is_(None))).first():
                 db.add(Instrument(asset_class=asset_class, symbol=symbol, name=name, currency=currency,
                                   exchange_code=exchange, price_multiplier=Decimal("1")))
+        if not db.scalars(select(Token.id).where(Token.symbol == "MEDGE")).first():
+            db.add(Token(symbol="MEDGE", name="Market Edge demo token", supply=Decimal("0"),
+                         staking_rate=Decimal("0.08"), creator_id=None))
         db.commit()
 
 

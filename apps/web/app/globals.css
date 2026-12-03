@@ -112,3 +112,6 @@ legend { color:var(--muted); font-size:12px; font-weight:600; padding:0 4px; }
 .equity svg { width:100%; height:140px; }
 .log { margin:6px 0 0; padding-left:16px; color:var(--muted); font-size:12px; }
 .address { display:block; font-family:ui-monospace,monospace; background:var(--bg); border:1px solid var(--line); border-radius:7px; padding:8px 11px; overflow-wrap:anywhere; user-select:all; }
+.modes { display:inline-flex; border:1px solid var(--line); border-radius:7px; overflow:hidden; }
+.modes > * { padding:3px 12px; color:var(--muted); font-weight:600; }
+.modes .on { background:var(--gold-fill); color:var(--on-gold); }

@@ -76,6 +76,7 @@
 - Transfers move cash balances and demo tokens to any wallet by address. Trading holdings cannot be sent. Transfers cannot be reversed.
 - Tokens: 5 per user, fixed launch supply, no price and no market. Anyone signed in can see token names and symbols; names are not moderated.
 - Staking: USD earns an invented 5% a year, a token earns the rate set at launch (0 to 20%). Simple interest, credited on unstake, which adds new units.
+- MEDGE is a platform demo token: 100 granted to each new demo wallet, 8% invented staking, no price or other utility. `REAL_MODE_ENABLED` exists but the code has no real provider, so real mode is always locked.
 - Real mode does not exist. In Kenya the Virtual Asset Service Providers Act, 2025 and 2026 Regulations make wallet provision, exchange, token issuance platforms and related activities licensable (CBK or CMA). Get legal advice before offering any of them; staking's treatment was not established.
 - Anyone who knows a wallet address can send it tokens and a 100-character note, so notes could be used for scam messages. There is no blocking or reporting.
 - This code has not had an independent review (one was started and stopped by a usage limit); it was checked by its author and tests only.

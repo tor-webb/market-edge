@@ -157,6 +157,7 @@ def test_journey():
         page.locator("main select").first.select_option(label="Demo")
         expect(page.get_by_role("cell", name="10,000").first).to_be_visible()
         page.get_by_label("To wallet address").fill(address)
+        page.get_by_label("Asset").select_option("USD")
         page.get_by_label("Amount").fill("250")
         button("Send").click()
         expect(page.get_by_role("status")).to_contain_text("Sent 250 USD")
@@ -251,7 +252,7 @@ def test_journey():
         expect(applicant.get_by_role("heading", name="Verified")).to_be_visible()
 
         page.set_viewport_size({"width": 390, "height": 844})
-        for path in ["/", "/dashboard", "/markets", "/instruments", "/paper", "/wallet", "/launchpad", "/staking", "/futures", "/bots", "/charts", "/assistant", "/academy", "/account", "/identity", "/admin", "/login"]:
+        for path in ["/", "/dashboard", "/markets", "/instruments", "/paper", "/real", "/wallet", "/launchpad", "/staking", "/futures", "/bots", "/charts", "/assistant", "/academy", "/account", "/identity", "/admin", "/login"]:
             page.goto(BASE + path)
             page.wait_for_load_state("networkidle")
             assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth"), path

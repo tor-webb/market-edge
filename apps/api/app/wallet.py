@@ -13,6 +13,7 @@ from . import trading
 from .models import PaperAccount, Stake, User, now
 
 STARTING_USD = Decimal("10000")
+PLATFORM_TOKEN, WELCOME_TOKENS = "MEDGE", Decimal("100")  # demo only, minted as granted
 USD_STAKING_RATE = Decimal("0.05")  # invented for practice
 MAX_ACCOUNTS = 10
 
@@ -34,6 +35,8 @@ def ensure_demo(db: Session, user_id):
         db.flush()
         trading.post(db, account.id, "virtual_funds", "Demo starting balance", "USD",
                      {"cash": STARTING_USD, "capital": -STARTING_USD})
+        trading.post(db, account.id, "token_grant", "Demo welcome grant", PLATFORM_TOKEN,
+                     {"cash": WELCOME_TOKENS, "issued": -WELCOME_TOKENS})
     db.commit()
 
 

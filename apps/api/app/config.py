@@ -20,6 +20,7 @@ class Settings(BaseSettings):
     login_email_code: bool = True
     # ID and selfie collection. Leave off until you may lawfully collect them.
     kyc_enabled: bool = False
+    real_mode_enabled: bool = False  # nothing real is connected; stays off until licences and providers exist
     # The assistant is "not configured" while anthropic_api_key is empty.
     anthropic_api_key: str = ""
     ai_model: str = "claude-haiku-5-5"

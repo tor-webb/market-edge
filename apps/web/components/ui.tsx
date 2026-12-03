@@ -80,7 +80,11 @@ export function Shell({ children }: { children: React.ReactNode }) {
           {plain ? <Link href="/" className="brand"><Logo /> Market Edge</Link> : (
             <button className="ghost menu" aria-label="Menu" aria-expanded={open} onClick={() => setOpen(!open)}><Icon name="menu" /></button>
           )}
-          <span className="mode">{plain ? "" : "Paper trading"}</span>
+          <span className="mode">{plain ? "" : (
+            <span className="modes" role="group" aria-label="Mode">
+              <span className="on" aria-current="true">Demo</span>
+              <Link href="/real" title="Real mode is locked">Real 🔒</Link>
+            </span>)}</span>
           <button className="ghost" onClick={toggleTheme} aria-label="Light or dark theme"><Icon name="theme" /></button>
           {me ? (
             <button className="ghost" title={me.email} onClick={async () => {

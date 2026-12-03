@@ -246,7 +246,7 @@ class Token(Base):
     name: Mapped[str] = mapped_column(String(40))
     supply: Mapped[Decimal]
     staking_rate: Mapped[Decimal]  # per year, as a fraction
-    creator_id: Mapped[uuid.UUID] = fk("users.id")
+    creator_id: Mapped[uuid.UUID | None] = fk("users.id")  # empty for the platform token
     created_at: Mapped[datetime] = mapped_column(default=now)
 
 
