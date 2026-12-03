@@ -329,3 +329,8 @@ def test_account_limit(client):
     for _ in range(9):  # the demo wallet is the first
         assert client.post(f"{API}/paper/accounts", json={"name": "a"}).status_code == 201
     assert client.post(f"{API}/paper/accounts", json={"name": "a"}).status_code == 409
+
+
+def test_contracts_list_has_book_source(client):
+    first = client.get(f"{API}/futures/contracts").json()["contracts"][0]
+    assert client.get(f"{API}/simulated/{first['instrument_id']}/book").json()["simulated"] is True

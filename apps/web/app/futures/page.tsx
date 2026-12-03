@@ -3,10 +3,11 @@ import { useEffect, useRef, useState } from "react";
 import { api, useApi } from "@/lib/api";
 import { SimAccount } from "@/components/SimAccount";
 import { Panel, State, Title } from "@/components/ui";
+import { OrderBook } from "@/components/OrderBook";
 
 type Contracts = {
   initial_margin: string; maintenance_margin: string; expiries: string[];
-  contracts: { code: string; name: string; units: number; price: string }[];
+  contracts: { code: string; instrument_id: string; name: string; units: number; price: string }[];
 };
 const money = (v: string | number) => Number(v).toLocaleString(undefined, { maximumFractionDigits: 2 });
 const day = (s: string) => new Date(s).toLocaleDateString(undefined, { timeZone: "UTC", dateStyle: "medium" });
@@ -77,6 +78,7 @@ function Desk({ account }: { account: string }) {
           <p className="muted">Checks run when you open this page and, if the background worker is running, about every 30 seconds. Contract terms are made up for practice and are not those of any exchange. If trading is suspended you cannot open or close, but expiry and forced closes still happen.</p>
         </Panel>
       </div>
+      {contract && <OrderBook id={contract.instrument_id} symbol={`${code} future`} />}
       <Panel title="Futures positions">
         <State error={state.error} loading={!state.data}>
           {state.data && <>

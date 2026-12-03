@@ -35,7 +35,7 @@ def contracts(user: User = Depends(current_user), db: Session = Depends(get_db))
     return {"simulated": True, "initial_margin": str(futures.INITIAL_MARGIN),
             "maintenance_margin": str(futures.MAINTENANCE_MARGIN), "currency": futures.CURRENCY,
             "expiries": futures.expiries(at),
-            "contracts": [{"code": code, "name": name, "units": units, "price": text(futures.price(db, code, at))}
+            "contracts": [{"code": code, "instrument_id": futures.underlying(db, code).id, "name": name, "units": units, "price": text(futures.price(db, code, at))}
                           for code, (name, _, units) in futures.CONTRACTS.items()]}
 
 
