@@ -115,3 +115,11 @@ def test_assistant_total_limit_and_bad_history(client, configured, monkeypatch):
     bad = {"messages": [{"role": "assistant", "content": "hi"}]}
     assert client.post("/api/v1/assistant", json=bad).status_code == 422
     assert client.post("/api/v1/assistant", json={"messages": [{"role": "system", "content": "x"}]}).status_code == 422
+
+
+def test_simulated_book_is_labelled_and_sane(client):
+    i = client.get("/api/v1/instruments", params={"q": "XAU"}).json()[0]["id"]
+    b = client.get(f"/api/v1/simulated/{i}/book").json()
+    assert b["simulated"] is True and len(b["bids"]) == len(b["asks"]) == 14
+    assert float(b["bids"][0]["price"]) < float(b["mid"]) < float(b["asks"][0]["price"])
+    assert all(float(x["price"]) > float(y["price"]) for x, y in zip(b["bids"], b["bids"][1:]))

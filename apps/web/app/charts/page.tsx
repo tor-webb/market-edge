@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Instrument, useApi } from "@/lib/api";
 import { Panel, State, Title } from "@/components/ui";
+import { OrderBook } from "@/components/OrderBook";
 
 type Candle = { time: UTCTimestamp; open: number; high: number; low: number; close: number; volume: number };
 type Values = Record<string, (number | null)[]>;
@@ -134,6 +135,7 @@ export default function Charts() {
         </State>
         {chosen.includes("ichimoku") && <p className="muted">Ichimoku shows the conversion and base lines and both spans as they apply to each candle. The shaded cloud, the forward projection and the lagging line are not drawn.</p>}
       </Panel>
+      {id && series.data && <OrderBook id={id} symbol={series.data.instrument.symbol} />}
     </>
   );
 }

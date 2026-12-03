@@ -44,13 +44,19 @@ export default function Dashboard() {
             </table></div>
           </Panel>
           <Panel title="Heatmap (simulated)">
-            <div className="heat">
-              {items.map((i) => (
-                <Link key={i.id} href={`/charts?instrument=${i.id}`}
-                  style={{ background: `color-mix(in srgb, var(${i.change < 0 ? "--down" : "--up"}) ${Math.min(12 + Math.abs(i.change) * 14, 45)}%, var(--panel))` }}>
-                  <b>{i.symbol}</b><span>{pct(i.change)}</span>
-                </Link>
-              ))}
+            <div className="heatmap">
+              {[...items].sort((x, y) => Math.abs(y.change) - Math.abs(x.change)).map((i, n) => {
+                const strength = Math.min(Math.abs(i.change) / 3, 1);
+                const colour = i.change < 0 ? "--down" : "--up";
+                return (
+                  <Link key={i.id} href={`/charts?instrument=${i.id}`} className={n < 2 ? "tile big" : n < 6 ? "tile mid" : "tile"}
+                    style={{ background: `linear-gradient(145deg, color-mix(in srgb, var(${colour}) ${28 + strength * 52}%, var(--panel)), color-mix(in srgb, var(${colour}) ${10 + strength * 22}%, var(--bg)))`,
+                      borderColor: `color-mix(in srgb, var(${colour}) ${35 + strength * 40}%, transparent)` }}>
+                    <b>{i.symbol}</b><strong>{pct(i.change)}</strong><span>{Number(i.price).toFixed(2)}</span>
+                    {n < 6 && <Spark values={i.spark} up={i.change >= 0} width={120} height={26} />}
+                  </Link>
+                );
+              })}
             </div>
           </Panel>
         </div>
