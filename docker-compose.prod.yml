@@ -1,0 +1,35 @@
+# Production on one Linux server (for example a Truehost VPS) with the database on Supabase.
+# Nothing here has been run on a real server yet. Follow docs/DEPLOY_TRUEHOST_SUPABASE.md.
+# Use:  docker compose -f docker-compose.prod.yml --env-file .env.production up -d --build
+services:
+  api:
+    build: ./apps/api
+    restart: unless-stopped
+    env_file: .env.production
+    # Not published to the internet: only web and worker reach it.
+    expose: ["8000"]
+  worker: # bots, waiting simulated orders, futures expiry and forced closes
+    build: ./apps/api
+    restart: unless-stopped
+    command: ["python", "-m", "app.worker"]
+    env_file: .env.production
+    depends_on: [api]
+  web:
+    build: ./apps/web
+    restart: unless-stopped
+    expose: ["3000"]
+    depends_on: [api]
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    ports: ["80:80", "443:443"]
+    environment:
+      DOMAIN: ${DOMAIN}
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on: [web]
+volumes:
+  caddy_data:
+  caddy_config:
