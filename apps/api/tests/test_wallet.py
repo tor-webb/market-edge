@@ -178,3 +178,15 @@ def test_platform_token_and_mode():
     assert a.get(f"{API}/wallet/mode").json()["real_enabled"] is False
     assert any(t["platform"] for t in a.get(f"{API}/wallet/tokens").json()["tokens"])
     assert balanced()
+
+
+def test_no_spam_into_other_wallets():
+    a, first = person()
+    b, other = person()
+    to_b = look(b, other)["address"]
+    a.post(f"{API}/paper/accounts/{first}/funds", json={"currency": "ZZZ", "amount": "5"})
+    assert send(a, first, to_b, "1", asset="ZZZ").status_code == 409  # not USD or a demo token
+    key = uuid.uuid4().hex
+    a.post(f"{API}/wallet/{first}/transfer", json={"to_address": to_b, "asset": "USD", "amount": "1",
+                                                  "note": "click my link", "idempotency_key": key})
+    assert look(b, other)["transfers"][0]["note"] == ""

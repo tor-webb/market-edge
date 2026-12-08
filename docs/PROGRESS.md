@@ -78,8 +78,8 @@
 - Staking: USD earns an invented 5% a year, a token earns the rate set at launch (0 to 20%). Simple interest, credited on unstake, which adds new units.
 - MEDGE is a platform demo token: 100 granted to each new demo wallet, 8% invented staking, no price or other utility. `REAL_MODE_ENABLED` exists but the code has no real provider, so real mode is always locked.
 - Real mode does not exist. In Kenya the Virtual Asset Service Providers Act, 2025 and 2026 Regulations make wallet provision, exchange, token issuance platforms and related activities licensable (CBK or CMA). Get legal advice before offering any of them; staking's treatment was not established.
-- Anyone who knows a wallet address can send it tokens and a 100-character note, so notes could be used for scam messages. There is no blocking or reporting.
-- This code has not had an independent review (one was started and stopped by a usage limit); it was checked by its author and tests only.
+- Review (3 December 2026, separate AI agent) found: spam into other wallets, unlimited demo money, unbounded staking rewards. Fixed: only USD and demo tokens can be sent, a wallet takes at most 50 different assets, free-text notes are dropped on transfers to other people, add-funds is limited to 20 a hour. Not fixed, by design: demo USD can be added without a cap, and anyone can register to collect 100 MEDGE, so demo balances are not scarce. A token's supply is its launch amount only; staking rewards add new units. Anyone who knows an address can still send it a demo token or USD with no consent.
+- The fixes were tested but not re-reviewed.
 
 ## AI assistant
 

@@ -11,7 +11,7 @@ from .. import futures, simulator, trading, wallet
 from ..db import get_db
 from ..models import (AuditLog, Instrument, LedgerTransaction, Order, PaperAccount, Position,
                       Price, User, now)
-from ..security import current_user
+from ..security import current_user, throttle
 from .markets import instrument_out, visible_instrument
 
 router = APIRouter(prefix="/paper", tags=["paper trading (simulated)"])
@@ -68,6 +68,7 @@ class Funding(BaseModel):
 @router.post("/accounts/{account_id}/funds", status_code=201)
 def add_funds(account_id: UUID, body: Funding, user: User = Depends(current_user), db: Session = Depends(get_db)):
     own_account(db, user, account_id)
+    throttle(f"funds:{user.id}", limit=20, window=3600)
     trading.post(db, account_id, "virtual_funds", "Virtual funds added", body.currency,
                  {"cash": body.amount, "capital": -body.amount})
     db.add(AuditLog(user_id=user.id, action="paper_funds", detail=f"{body.currency} {body.amount}"))

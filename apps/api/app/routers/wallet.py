@@ -18,6 +18,7 @@ router = APIRouter(prefix="/wallet", tags=["demo wallets, tokens and staking"])
 
 MAX_TOKENS = 5
 MAX_STAKES = 20
+MAX_ASSETS = 50  # most different assets one wallet can hold through incoming transfers
 # Symbols that could be mistaken for real money or well known coins
 RESERVED = {"MEDGE", "USDT", "USDC", "BUSD", "TUSD", "EURC", "DOGE", "SHIB", "AVAX", "LINK", "PEPE", "TRON",
             "MATIC", "ATOM", "WBTC", "WETH", "STETH", "CASH", "USD0", "PYUSD", "FDUSD"}
@@ -58,7 +59,7 @@ def overview(account_id: UUID, user: User = Depends(current_user), db: Session =
     futures.check(db, account)
     cash = trading.balances(db, account.id)
     staked = trading.balances(db, account.id, "staked")
-    rates = dict(db.execute(select(Token.symbol, Token.staking_rate).where(Token.symbol.in_(set(cash)))).all())
+    rates = dict(db.execute(select(Token.symbol, Token.staking_rate).where(Token.symbol.in_(set(cash) | set(staked)))).all())
     rates["USD"] = wallet.USD_STAKING_RATE
     assets = [{"asset": a, "staking_rate": text(rates.get(a, Decimal("0"))), "balance": text(cash.get(a, Decimal("0"))), "free": text(wallet.free(db, account, a)),
                "staked": text(staked.get(a, Decimal("0")))} for a in sorted(set(cash) | set(staked))]
@@ -111,11 +112,19 @@ def transfer(account_id: UUID, body: Send, user: User = Depends(current_user), d
         return {"id": existing.id}
     not_suspended()
     futures.check(db, mine)
+    known = {"USD"} | set(db.scalars(select(Token.symbol).where(Token.symbol == body.asset)))
+    if body.asset not in known:
+        raise HTTPException(409, "Only USD and demo tokens can be sent")
+    theirs = trading.balances(db, target)
+    if body.asset not in theirs and len(theirs) >= MAX_ASSETS:
+        raise HTTPException(409, "That wallet cannot hold another asset")
     if body.amount > wallet.free(db, mine, body.asset):
         db.commit()
         raise HTTPException(409, f"Not enough free {body.asset}")
+    own = target in {a for a in db.scalars(select(PaperAccount.id).where(PaperAccount.user_id == user.id))}
     record = Transfer(from_account_id=account_id, to_account_id=target, asset=body.asset,
-                      amount=body.amount, note=body.note, idempotency_key=body.idempotency_key)
+                      amount=body.amount, note=body.note if own else "",  # no free text into other people's wallets
+                      idempotency_key=body.idempotency_key)
     db.add(record)
     trading.post(db, account_id, "transfer_out", f"Sent {body.amount:f} {body.asset}", body.asset,
                  {"cash": -body.amount, "transfer": body.amount})
